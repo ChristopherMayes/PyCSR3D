@@ -1,22 +1,62 @@
-# Derivation of the potentials
+# The potentials and their derivation
 
-`psi_s`, `psi_x` and `psi_y` in `csr3d/core.py` follow from the Liénard-Wiechert potentials of a charge moving on a circle. [`tests/test_derivation.py`](../tests/test_derivation.py) repeats the steps below with computer algebra, and checks that the result is identical to the closed forms in the code.
+`psi_s`, `psi_x` and `psi_y` in `csr3d/core.py` are potentials of the longitudinal field and of the two transverse forces of a charge that moves on a circle. Their derivative along the bunch is the force:
+
+```math
+E_s = \frac{\beta^2}{2}\frac{\partial\psi_s}{\partial\xi}, \qquad
+(1+x)(E_x - \beta B_y) = \frac{\beta^2}{2}\frac{\partial\psi_x}{\partial\xi}, \qquad
+(1+x)(E_y + \beta B_x) = \frac{\beta^2}{2}\frac{\partial\psi_y}{\partial\xi}.
+```
+
+They are exact, and they hold for the radiation and space charge fields together. This page states them and derives them from the Liénard-Wiechert potentials. [`tests/test_derivation.py`](../tests/test_derivation.py) repeats the derivation with computer algebra, and checks that the result is identical to the code.
 
 ## Notation
 
 Lengths are in units of the bending radius ρ, and the charge e is left out. The coordinates $`x, y, \xi`$ are the scaled $`\chi, \zeta, \xi`$ of Cai and Ding, [PRAB 23, 014402](https://doi.org/10.1103/PhysRevAccelBeams.23.014402).
 
-The source moves on the unit circle with speed β. The observer is at radius $`q = 1 + x`$ and height $`y`$, and is ahead of the present position of the source by the angle $`2\xi`$. The angle between the observer and the retarded position of the source is $`2\alpha`$. Then
+![The orbit seen from above. The source is on the orbit, and its retarded position is behind it by the arc beta kappa. The observer is ahead of the source, at the distance x outside the orbit. The angle at the centre between the retarded position and the observer is 2 alpha, and between the source and the observer it is 2 xi. A dashed line of length kappa joins the retarded position to the observer.](figures/geometry.svg)
+
+The source moves on the unit circle with speed β. The observer is at radius $`q = 1 + x`$ and height $`y`$ above the plane of the orbit, and is ahead of the present position of the source by the angle $`2\xi`$. The field at the observer left the source at its retarded position, which is behind the observer by the angle $`2\alpha`$. The distance between the two is κ:
 
 ```math
-\kappa^2 = x^2 + y^2 + 4 q \sin^2\alpha = a - 2 q \cos 2\alpha, \qquad a = 1 + q^2 + y^2,
+\kappa^2 = x^2 + y^2 + 4 q \sin^2\alpha = a - 2 q \cos 2\alpha, \qquad a = 1 + q^2 + y^2.
 ```
+
+While the field travels the distance κ, the source moves along the arc βκ, so
 
 ```math
-D = \kappa - \beta q \sin 2\alpha, \qquad \xi = \alpha - \frac{\beta\kappa}{2}, \qquad d\xi = \frac{D}{\kappa}\, d\alpha \quad \text{at fixed } x, y.
+\xi = \alpha - \frac{\beta\kappa}{2}, \qquad D = \kappa - \beta q \sin 2\alpha, \qquad d\xi = \frac{D}{\kappa}\, d\alpha \quad \text{at fixed } x, y.
 ```
 
-Here κ is the distance to the retarded source.
+The figure is drawn for y = 0.
+
+## Results
+
+F and E are the incomplete elliptic integrals of the first and second kind, $`F(\alpha|m)`$ and $`E(\alpha|m)`$, with
+
+```math
+m = -\frac{4q}{r^2}, \qquad r^2 = x^2 + y^2, \qquad d = r^2 + 4q, \qquad u_\pm = q^2 - 1 \pm y^2, \qquad g = 2q - \beta^2 a.
+```
+
+**Longitudinal potential**
+
+```math
+\psi_s = -\frac{1 - \beta^2 q \cos 2\alpha}{\beta^2 q D} \tag{1}
+```
+
+**Horizontal potential**
+
+```math
+\psi_x = \frac{1 + \beta^2 q}{\beta^2 r}\,F + \frac{u_- - \beta^2 q\, u_+}{\beta^2 r d}\,E + \frac{g\, u_- \sin 2\alpha}{\beta^2 r^2 d\, \kappa} - \frac{q\,(q - \cos 2\alpha)(1 - \beta^2 \cos 2\alpha)}{\beta \kappa D} + \frac{x \sin 2\alpha}{D} \tag{2}
+```
+
+**Vertical potential**
+
+```math
+\psi_y = y \left[ \frac{F}{r} + \frac{g}{\beta^2 r d}\,E + \frac{2 q g \sin 2\alpha}{\beta^2 r^2 d\, \kappa} - \frac{q\,(1 - \beta^2 \cos 2\alpha)}{\beta \kappa D} \right] \tag{3}
+```
+
+`psi_s` and `psi_y` in the code are Eqs. 1 and 3. `psi_x` in the code is Eq. 2 plus the constant 1/β. A constant in ξ has no effect on the force, on the wake or on the integrated Green function.
 
 ## 1. Potentials of the source
 
@@ -60,7 +100,7 @@ The derivatives with respect to x and y are at fixed ξ.
 
 ## 4. Integration over ξ
 
-The potentials are defined by $`F = \tfrac{\beta^2}{2}\,\partial\psi/\partial\xi`$. The derivatives with respect to x and y commute with the integration over ξ, so only two integrals are needed. With $`d\xi = (D/\kappa)\,d\alpha`$ the factor D cancels:
+Each potential is the integral of its force over ξ, times 2/β². The derivatives with respect to x and y commute with the integration over ξ, so only two integrals are needed. With $`d\xi = (D/\kappa)\,d\alpha`$ the factor D cancels:
 
 ```math
 U \equiv \int \phi\, d\xi = \int \frac{d\alpha}{\kappa} = \frac{F(\alpha|m)}{r},
@@ -73,17 +113,25 @@ V \equiv \int q\,(\phi - \beta A_s)\, d\xi = \int \frac{q\,(1 - \beta^2\cos 2\al
 
 Here F and E are the incomplete elliptic integrals of the first and second kind, $`r^2 = x^2 + y^2`$ and $`m = -4q/r^2`$. This uses $`\kappa = r\sqrt{1 - m\sin^2\alpha}`$ and $`\cos 2\alpha = (a - \kappa^2)/2q`$.
 
-The potentials are then
+The longitudinal potential follows from $`E_s`$ in step 3 without an integral. This is Eq. 1:
 
 ```math
-\psi_s = -\frac{1 - \beta^2 q \cos 2\alpha}{\beta^2 q D},
-\qquad
-\psi_y = -\frac{2}{\beta^2}\frac{\partial V}{\partial y},
-\qquad
-\psi_x = \frac{2}{\beta^2}\left(U - \frac{\partial V}{\partial x}\right) + \frac{x \sin 2\alpha}{D}.
+\psi_s = -\frac{\phi - \beta q A_s}{\beta^2 q} \tag{4}
 ```
 
-Also $`\psi_\phi = 2U/\beta^2`$, so $`\hat\psi_x = \psi_x - \psi_\phi = -\tfrac{2}{\beta^2}\,\partial V/\partial x + x\sin 2\alpha/D`$.
+The vertical potential is a derivative of V:
+
+```math
+\psi_y = -\frac{2}{\beta^2}\frac{\partial V}{\partial y} \tag{5}
+```
+
+The horizontal potential has two more terms, from $`\phi`$ and from $`A_x`$:
+
+```math
+\psi_x = \frac{2}{\beta^2}\left(U - \frac{\partial V}{\partial x}\right) + \frac{x \sin 2\alpha}{D} \tag{6}
+```
+
+Also $`\psi_\phi = 2U/\beta^2`$, so $`\hat\psi_x = \psi_x - \psi_\phi`$ is Eq. 6 without U.
 
 ## 5. The derivatives
 
@@ -105,9 +153,7 @@ So $`\partial V/\partial x`$ at fixed ξ is $`\partial V/\partial x`$ at fixed �
 \frac{\partial m}{\partial x} = -\frac{4}{r^2} + \frac{8qx}{r^4}, \qquad \frac{\partial m}{\partial y} = \frac{8qy}{r^4}.
 ```
 
-Substituting these gives the closed forms in the code. They have terms with F and E, and algebraic terms with the denominator $`\kappa^2 - \beta^2 q^2 \sin^2 2\alpha = D\,(\kappa + \beta q \sin 2\alpha)`$. For example, the coefficient of F in $`\psi_x`$ is $`(1 + \beta^2 q)/(\beta^2 r)`$.
-
-`psi_y` in the code is identical to the result. `psi_x` in the code is the result plus the constant 1/β. A constant in ξ has no effect on the force, on the wake or on the integrated Green function.
+Substituting these into Eqs. 5 and 6 gives Eqs. 3 and 2. The terms with F and E come from the derivatives at fixed α. The term with 1/κ comes from $`\partial F/\partial m`$, and the term with 1/κD from $`\partial\alpha/\partial x`$ or $`\partial\alpha/\partial y`$. Here $`1 - m = d/r^2`$.
 
 ## Remarks
 

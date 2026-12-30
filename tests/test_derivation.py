@@ -74,6 +74,21 @@ def test_transverse_potentials(component, part):
         assert is_zero(sp.diff(difference, {'F': F, 'E': E}[part]))
 
 
+def test_results_as_written_in_the_document():
+    """Eqs. 2 and 3 of docs/derivation.md"""
+    d = r**2 + 4*q
+    u_minus, u_plus = q**2 - 1 - y**2, q**2 - 1 + y**2
+    g = 2*q - beta**2*a
+    eq2 = ((1 + beta**2*q)*F/(beta**2*r) + (u_minus - beta**2*q*u_plus)*E/(beta**2*r*d)
+           + g*u_minus*s*inv_kappa/(beta**2*r**2*d) - q*(q - c)*(1 - beta**2*c)*inv_kappa*inv_D/beta + x*s*inv_D)
+    eq3 = y*(F/r + g*E/(beta**2*r*d) + 2*q*g*s*inv_kappa/(beta**2*r**2*d) - q*(1 - beta**2*c)*inv_kappa*inv_D/beta)
+    for written, component in ((eq2, 'x'), (eq3, 'y')):
+        difference = written - derived[component]
+        assert is_zero(sp.diff(difference, F))
+        assert is_zero(sp.diff(difference, E))
+        assert is_zero(difference.subs({F: 0, E: 0}))
+
+
 def test_the_check_can_fail():
     assert not is_zero((derived['x'] - in_the_code['x']).subs({F: 0, E: 0}))
 
