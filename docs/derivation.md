@@ -2,18 +2,18 @@
 title: Exact potentials for the 3D steady-state CSR wakefield
 short_title: Exact potentials
 abstract: |
-  The wakefield of a bunch moving on a circle can be computed by convolving its charge density with the field of a point charge. This field is strongly peaked near the charge, and is therefore difficult to use directly on a grid. Here we derive potentials whose derivatives along the bunch are the longitudinal field and the two transverse forces of a point charge, with the curvature factor on the complete Lorentz force. The potentials are closed forms in terms of incomplete elliptic integrals. They include radiation and space charge, and make no approximation in the energy or in the retarded angle. We also show how the potentials of Cai and Ding follow from the same steps.
+  The wakefield of a bunch moving on a circle can be computed by convolving its charge density with the field of a point charge. This field is strongly peaked near the charge, and is therefore difficult to use directly on a grid. Here we derive potentials whose derivatives along the bunch are the longitudinal field and the two transverse forces of a point charge, with the curvature factor on the complete Lorentz force. The potentials are closed forms in terms of incomplete elliptic integrals. They include radiation and space charge, and make no approximation in the energy or in the retarded angle.
 ---
 
 ## Introduction
 
 Coherent synchrotron radiation (CSR) is an important and often detrimental effect in particle accelerators. In the steady state, when a bunch has been in a bend for long enough, the force between two particles does not depend on time. For a bunch that is small compared to the bending radius it depends only on their relative position, and the wakefield can be computed by a convolution.
 
-In 2017 Cai developed a two-dimensional steady-state model without approximations in the retarded angle or the energy [@cai2017], and in 2020 Cai and Ding extended it to three dimensions [@cai2020]. The formulas for the forces are difficult to use numerically because of a strong singularity at the origin. Their solution is to find potential functions for the forces and to integrate by parts, so that the density is differentiated instead.
+In 2017 Cai developed a two-dimensional steady-state model without approximations in the retarded angle or the energy [@cai2017], and in 2020 Cai and Ding extended it to three dimensions [@cai2020]. The formulas for the forces are difficult to use numerically because of a strong singularity at the origin. Their solution is to find potential functions and to integrate by parts, so that the density is differentiated instead.
 
-In 2021 Mayes used the Lorentz force with the curvature factor on both the electric and the magnetic field [@mayes2021]. The potentials of Cai and Ding are for a different transverse force, and therefore could not be used. The force was instead integrated numerically over the grid cells near the origin, which is slow and limits the accuracy on a coarse grid.
+In 2021 Mayes used the Lorentz force with the curvature factor to compute the transverse wakefields [@mayes2021]. A potential was not available for this force, so it was integrated numerically over the grid cells near the origin. This is slow, and limits the accuracy on a coarse grid.
 
-Here we derive the potentials for this force. The derivation starts from the Liénard-Wiechert potentials and requires only two integrals, both of which are elliptic.
+Here we derive the potentials for the longitudinal field and for these transverse forces. The derivation starts from the Liénard-Wiechert potentials and requires only two integrals, both of which are elliptic.
 
 ## Geometry
 
@@ -203,29 +203,7 @@ Note that the fields are never separated into a velocity and an acceleration par
 
 The package also provides $\psi_\phi = 2U/\beta^2$, the potential of the term $\phi$, and $\hat\psi_x = \psi_x - \psi_\phi$. The latter is the horizontal force without the term $\phi$, for use when the total energy is a dynamical variable.
 
-## Comparison with previous work
-
-### Cai and Ding
-
-The transverse forces of Cai and Ding [@cai2020, Eqs. 14 and 15] are $E_x - \beta q B_y$ and $E_y + \beta q B_x$, with the curvature factor on the magnetic field only. This is the force on an observation particle with velocity $\beta q$, which has the same angular velocity as the source. The [section on transverse forces](#fig-test-particles) illustrates the difference.
-
-Such a particle stays at a fixed position relative to the source, and the force on it is exactly a gradient, $-\nabla(\phi - \beta q A_s)$. The same steps then give
-
-```{math}
-:enumerated: false
-
-W \equiv \int (\phi - \beta q A_s)\, d\xi = V - x\,U, \qquad \Psi_x = -\frac{2}{\beta^2}\frac{\partial W}{\partial x}, \qquad \Psi_y = -\frac{2}{\beta^2}\frac{\partial W}{\partial y}
-```
-
-These reproduce the potentials of Cai and Ding, which are Eqs. 24 and 25 for the radiation together with Eq. B7 for the space charge. For $\Psi_x$ the two are identical up to the constant $1/\beta q$. For $\Psi_y$ they are identical only when the sign of the last term of $\Psi_y$ in Eq. B7 is reversed. This also follows from the fields in the same paper. There is also a simple physical check: with the sign as printed, two like charges close to each other would attract vertically. With the reversed sign the force between them approaches the Coulomb repulsion of two charges moving on a straight line, as it should.
-
-However, the particles in a bunch have nearly the same energy, and therefore nearly the same speed rather than the same angular velocity. For these the force is that of the previous section.
-
-### Stupakov
-
-In 2022 Stupakov formulated the equations of motion using a Hamiltonian in which $s$ is the independent variable [@stupakov2022]. The self-field enters it as $(1 + \kappa x)(\phi - \beta_0 A_s)$ (Eq. A8), where κ is there the curvature of the orbit. This is the integrand of $V$. The equation of motion for $x$ (Eq. A18) has the curvature factor on the complete transverse force, as we have here.
-
-Stupakov also derived an analytic formula for the horizontal force on a small ultrarelativistic bunch, and compared it with PyCSR3D. [](validation.md) repeats this comparison with the potentials above.
+The integral $V$ has a simple meaning. In the Hamiltonian for the motion in a bend, the self-field enters as $q\,(\phi - \beta A_s)$ [@stupakov2022, Eq. A8]. This is the integrand of $V$.
 
 ## Use as a Green function
 
@@ -265,3 +243,20 @@ The derivative $\partial V/\partial x$ at fixed ξ is then the derivative at fix
 ```
 
 with $1 - m = d/r^2$. The terms with $F$ and $E$ in Eqs. [](#eq-psi-x) and [](#eq-psi-y) come from the derivatives at fixed α. The term with $1/\kappa$ comes from $\partial F/\partial m$, and the term with $1/\kappa D$ comes from the derivative of α.
+
+(sec-cai-ding)=
+## Appendix: Relation to the potentials of Cai and Ding
+
+The longitudinal potential is the same as that of Cai and Ding [@cai2020]. Their transverse potentials are for the forces $E_x - \beta q B_y$ and $E_y + \beta q B_x$, which apply to an observation particle that has the same angular velocity as the source. The same derivation gives these potentials by using
+
+```{math}
+:enumerated: false
+
+W \equiv \int (\phi - \beta q A_s)\, d\xi = V - x\,U, \qquad \Psi_x = -\frac{2}{\beta^2}\frac{\partial W}{\partial x}, \qquad \Psi_y = -\frac{2}{\beta^2}\frac{\partial W}{\partial y}
+```
+
+in place of the expressions above. These are Eqs. 24 and 25 of Cai and Ding, together with the space charge terms in Eq. B7.
+
+:::{note}
+For a numerical comparison, the last term of $\Psi_y$ in Eq. B7 should have a minus sign. The constant $1/\beta q$ in $\Psi_x$ has no effect on the force.
+:::

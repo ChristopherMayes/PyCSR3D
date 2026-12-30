@@ -13,7 +13,7 @@ PyCSR3D is a Python package that computes the three-dimensional wakefield of coh
 Horizontal CSR wakefield of a Gaussian bunch in the plane $y = 0$, computed with an integrated Green function. The rms bunch size is 10 μm in all three dimensions, the bending radius is 1 m, and γ = 500. The bunch moves in the $z$ direction, and positive $x$ is away from the center of the bend. The force is largest close to the center of the bunch, and extends well beyond it in $x$. The plot is from the [wake notebook](../examples/wake.ipynb).
 :::
 
-The formalism is that of Cai and Ding [@cai2020], and the transverse forces are those of Mayes [@mayes2021]. The package aims only to compute the steady-state wakefield on a grid. It does not track particles, and it does not calculate the transients at the ends of a bend or the shielding by a vacuum chamber.
+The formalism is based on that of Cai and Ding [@cai2020], with the transverse forces of Mayes [@mayes2021]. The package aims only to compute the steady-state wakefield on a grid. It does not track particles, and it does not calculate the transients at the ends of a bend or the shielding by a vacuum chamber.
 
 ## Installation
 
@@ -28,7 +28,7 @@ The file `environment.yml` describes a conda environment that also contains Jupy
 ## Contents
 
 - [](wakes.md) shows how to compute the wakefield of a given charge density, and how accurate it is.
-- [](forces.md) explains the curvature factor, and how the forces differ from those of Cai and Ding.
+- [](forces.md) defines the transverse forces, and explains the curvature factor.
 - [](derivation.md) derives the potentials that the Green functions are made of.
 - [](validation.md) compares the results with analytic formulas and with other codes.
 

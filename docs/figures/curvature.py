@@ -2,9 +2,9 @@
 """
 Draw the figure of docs/forces.md.
 
-  python docs/figures/test_particles.py [--out docs/figures] [--suffix .png]
+  python docs/figures/curvature.py [--out docs/figures] [--suffix .png]
 
-    test-particles.svg   a test particle with the speed of the source, and one with its angular velocity
+    curvature.svg   a particle on the reference orbit and one at a larger radius, with the same speed
 
 The figure is a schematic, drawn to scale for x = 0.3. The script is run by hand and the image it writes is committed.
 """
@@ -18,7 +18,7 @@ import numpy as np
 
 INK, ORBIT, SOURCE, OBSERVER, MUTED = '#1f2933', '#52606d', '#c2410c', '#1d4ed8', '#7b8794'
 
-Q = 1.3                                           # radius of the test particles, 1 + x
+Q = 1.3                                           # radius of the outer particle, 1 + x
 START, TURN = np.radians(-42), np.radians(75)     # start, and the angle that the source moves through
 
 
@@ -36,9 +36,9 @@ def main():
     parser.add_argument('--out', default=pathlib.Path(__file__).parent, type=pathlib.Path)
     parser.add_argument('--suffix', default='.svg')
     args = parser.parse_args()
-    plt.rcParams.update({'svg.fonttype': 'path', 'svg.hashsalt': 'test-particles', 'mathtext.fontset': 'cm',
+    plt.rcParams.update({'svg.fonttype': 'path', 'svg.hashsalt': 'curvature', 'mathtext.fontset': 'cm',
                          'font.size': 12})
-    fig, ax = plt.subplots(figsize=(8.0, 3.96))
+    fig, ax = plt.subplots(figsize=(7.2, 3.84))
     ax.set_aspect('equal')
     ax.axis('off')
 
@@ -54,28 +54,24 @@ def main():
     ax.plot(0, 0, 'o', ms=4, color=MUTED)
 
     path(ax, end, 1, SOURCE)
-    path(ax, end, Q + 0.018, INK, alpha=0.55)
-    path(ax, same_speed, Q - 0.018, OBSERVER)
+    path(ax, same_speed, Q, OBSERVER)
 
     # Start, hollow. End, filled.
     ax.plot(*point(START), 'o', ms=9, mfc='white', mec=SOURCE, mew=1.8, zorder=5)
-    ax.plot(*point(START, Q), 'o', ms=9, mfc='white', mec=ORBIT, mew=1.8, zorder=5)
+    ax.plot(*point(START, Q), 'o', ms=9, mfc='white', mec=OBSERVER, mew=1.8, zorder=5)
     ax.plot(*point(end), 'o', ms=9, color=SOURCE, zorder=5)
     ax.plot(*point(same_speed, Q), 'o', ms=9, color=OBSERVER, zorder=5)
-    ax.plot(*point(end, Q), 'o', ms=9, color=INK, zorder=5)
 
-    ax.text(*point((START + end)/2, 0.89), r'source, speed $\beta$', color=INK, ha='center', va='center')
-    ax.text(*(point(same_speed, Q) + [-0.03, 0.10]), 'same speed as the source\n' + r'speed $\beta$ (this package)',
-            color=INK, ha='center', va='bottom', linespacing=1.3)
-    ax.text(*(point(end, Q) + [0.09, 0.0]), 'same angular velocity\n' + r'speed $\beta(1+x)$ (Cai and Ding)',
-            color=INK, ha='left', va='center', linespacing=1.3)
-    ax.text(*(point(START, Q) + [-0.08, 0.02]), 'observation particles\nat the start', color=INK, ha='right', va='center',
-            linespacing=1.1)
+    middle = (START + end)/2
+    ax.text(*point(middle, 0.89), 'reference orbit', color=INK, ha='center', va='center')
+    ax.text(*point(middle, Q + 0.10), 'orbit at larger radius', color=INK, ha='center', va='center')
+    ax.text(*(point(end, Q) + [0.07, 0.03]), 'same position $s$', color=INK, ha='left', va='center')
+    ax.text(*(point(START, (1 + Q)/2) + [-0.07, -0.05]), '$x$', color=INK, ha='center', va='center', fontsize=13)
 
-    ax.set_xlim(-1.86, 2.02)
-    ax.set_ylim(-0.08, 1.72)
+    ax.set_xlim(-1.40, 1.60)
+    ax.set_ylim(-0.08, 1.52)
     fig.subplots_adjust(0, 0, 1, 1)
-    fig.savefig(args.out / f'test-particles{args.suffix}', facecolor='white', dpi=160,
+    fig.savefig(args.out / f'curvature{args.suffix}', facecolor='white', dpi=160,
                 metadata={'Date': None} if args.suffix == '.svg' else None)
 
 

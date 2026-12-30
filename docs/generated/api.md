@@ -133,7 +133,7 @@ psi_x(x, y, z, gamma)
 ```text
 Potential of the horizontal force (1+x) (Ex - beta*By), without the prefactor e beta^2 / (2 rho^2).
 
-Radiation and space charge. This is not Eq. 24 from Ref[1], see the note above.
+Radiation and space charge. See the derivation in docs/derivation.md.
 ```
 
 (api-psi-y)=
@@ -146,7 +146,7 @@ psi_y(x, y, z, gamma)
 ```text
 Potential of the vertical force (1+x) (Ey + beta*Bx), without the prefactor e beta^2 / (2 rho^2).
 
-Radiation and space charge. This is not Eq. 25 from Ref[1], see the note above psi_x.
+Radiation and space charge. See the derivation in docs/derivation.md.
 ```
 
 (api-psi-phi)=

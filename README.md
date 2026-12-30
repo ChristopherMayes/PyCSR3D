@@ -9,7 +9,7 @@ Yunhai Cai and Yuantao Ding
 Phys. Rev. Accel. Beams 23, 014402 – Published 9 January 2020
 https://journals.aps.org/prab/abstract/10.1103/PhysRevAccelBeams.23.014402
 
-The transverse wakes use the full Lorentz force, with the curvature factor on both fields, as in:
+The transverse wakes use the Lorentz force with the curvature factor, as in:
 
 "Computational approaches to Coherent Synchrotron Radiation in two and three dimensions"
 
@@ -23,7 +23,7 @@ The integrated Green functions are exact, and require no numerical integration.
 **https://christophermayes.github.io/PyCSR3D/**
 
 - [Computing a wakefield](https://christophermayes.github.io/PyCSR3D/wakes)
-- [Transverse forces](https://christophermayes.github.io/PyCSR3D/forces), and how they differ from those of Cai and Ding
+- [Transverse forces](https://christophermayes.github.io/PyCSR3D/forces)
 - [Derivation of the potentials](https://christophermayes.github.io/PyCSR3D/derivation)
 
 The source of the documentation is in [docs](docs). It is built using [mystmd](https://mystmd.org), by running `myst start` in that directory.
