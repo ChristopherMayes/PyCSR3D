@@ -26,7 +26,17 @@ Cai and Ding (Eqs. 14 and 15) have the curvature factor on the magnetic field on
 | Horizontal | (1+χ)(Ex − βBy) | Ex − β(1+χ)By |
 | Vertical | (1+χ)(Ey + βBx) | Ey + β(1+χ)Bx |
 
-Use the components `'Fx_IGF'` and `'Fy_IGF'` of `green_mesh` for the transverse wakes. Up to v0.2.0 there were also `'x'`, `'xhat'` and `'y'`, which reproduced the formulas of Cai and Ding for comparison.
+Up to v0.2.0, the transverse wakes came from the integrated Green function components `'Fx_IGF'` and `'Fy_IGF'`. The components `'x'`, `'xhat'` and `'y'` reproduced the formulas of Cai and Ding for comparison, and were not meant for other use.
+
+**Changed in v0.3.0:** `psi_x` and `psi_y` are now exact closed-form potentials for the full Lorentz force, so `'x'` and `'y'` replace `'Fx_IGF'` and `'Fy_IGF'`. Convolve them with the z derivative of the density. To reproduce the formulas of Cai and Ding, use v0.2.0.
+
+## Tests
+
+```bash
+python -m pytest tests
+```
+
+The tests compare the kernels with exact Liénard-Wiechert fields, and the wake of a Gaussian bunch with a direct sum of those fields and with the LW3D code.
 
 
 Also see:
@@ -34,7 +44,7 @@ www.github.com/weiyuanlou/PyCSR2D
 
 ![Ws Gaussian](./img/Ws_3d.png)
 
-![Wx Gaussian](./img/Wx_IGF_3d.png)
+![Wx Gaussian](./img/Wx_3d.png)
 
 ![Wy Gaussian](./img/Wy_3d.png)
 

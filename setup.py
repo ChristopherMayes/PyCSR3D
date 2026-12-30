@@ -10,7 +10,7 @@ with open(path.join(cur_dir, 'requirements.txt'), 'r') as f:
 
 setup(
     name='PyCSR3D',
-    version = '0.0.1',
+    version = '0.3.0',
     packages=find_packages(),  
     package_dir={'csr3d':'csr3d'},
     url='https://github.com/ChristopherMayes/PyCSR3D',

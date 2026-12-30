@@ -1,5 +1,5 @@
 
-from numba import vectorize, float64
+from numba import vectorize, float64, njit
 
 import numpy as np
 import scipy.special as ss
@@ -218,6 +218,84 @@ def psi_s(x, y, z, gamma):
     return psi_s_out
 
 
+#----------------------------------------------
+# Transverse potentials
+#
+# These are the potentials of the full transverse Lorentz force in the curved frame,
+#
+#   (1+x) (Ex - beta*By) = (e beta^2 / rho^2) * d(psi_x)/dz / 2       see Fx_case_B
+#   (1+x) (Ey + beta*Bx) = (e beta^2 / rho^2) * d(psi_y)/dz / 2       see Fy_case_B
+#
+# where x, y, z are the scaled chi, zeta, xi of Ref[1]. The forces are the ones used in
+# C.E. Mayes, https://www.osti.gov/servlets/purl/1869907
+#
+# Ref[1] has the curvature factor (1+x) on the magnetic field only (Eqs. 14 and 15), so its psi_x and psi_y
+# (Eqs. 24, 25, B6 and B7) are different functions. Up to v0.2.0, psi_x, psi_xhat and psi_y reproduced those.
+#
+# The closed forms hold only for the radiation and space charge fields together.
+#
+# The algebra is in _psi_x_closed and _psi_y_closed. They use arithmetic only, so that the tests can
+# evaluate the same expressions in extended precision through their .py_func attribute.
+
+
+@njit(error_model='numpy')
+def _psi_x_closed(x, y, kap, sin2a, cos2a, F, E, xy, beta, beta2):
+    xp = 1 + x
+    y2 = y*y
+    p = x*(2 + x)
+    d1 = x*x + y2
+    d2 = (2 + x)*(2 + x) + y2
+    den = kap*kap - beta2*(xp*sin2a)*(xp*sin2a)
+
+    out = (1/xp + beta2)*F/(beta2*xy)
+    out += ((p - y2)/xp - beta2*(p + y2))*E/(beta2*d2*xy)
+    out += ((1 + y2)/xp - beta2 + (beta2*xp - 1)*cos2a)/(beta*den)
+    out += kap*sin2a*(2*(p - y2) + beta2*((p + y2)*(d1 - xp*xp) - 2*(p - y2)) + beta2*beta2*xp*(p - y2)
+                      + beta2*xp*(beta2*xp*(p + y2) - (p - y2))*cos2a)/(beta2*d1*d2*den)
+    return xp*out
+
+
+@njit(error_model='numpy')
+def _psi_y_closed(x, y, kap, sin2a, cos2a, F, E, xy, beta, beta2):
+    xp = 1 + x
+    y2 = y*y
+    d1 = x*x + y2
+    d2 = (2 + x)*(2 + x) + y2
+    f = 2 + 2*x + d1
+    den = kap*kap - beta2*(xp*sin2a)*(xp*sin2a)
+
+    out = F/(xp*xy)
+    out += (2 - beta2*(2 + d1/xp))*E/(beta2*d2*xy)
+    out += (beta2*cos2a - 1)/(beta*den)
+    out += kap*sin2a*(4*xp - beta2*(xp*f + 4*xp + 2*d1) + 2*beta2*beta2*xp*xp
+                      + beta2*xp*(beta2*f - 2*xp)*cos2a)/(beta2*d1*d2*den)
+    return xp*y*out
+
+
+@vectorize([float64(float64, float64, float64, float64)])
+def psi_x(x, y, z, gamma):
+    """
+    Potential of the horizontal force (1+x) (Ex - beta*By), without the prefactor e beta^2 / (2 rho^2).
+
+    Radiation and space charge. This is not Eq. 24 from Ref[1], see the note above.
+    """
+
+    beta2 = 1-1/gamma**2
+    beta = sqrt(beta2)
+
+    alp = alpha(x, y, z, gamma)
+    kap = 2*(alp - z)/beta # Simpler form of kappa
+
+    xy = np.sqrt(x**2 + y**2)
+    arg2 = -4 * (1 + x) / xy**2
+
+    # Use my numba wrapped routines
+    F = my_ss.ellipkinc(alp, arg2) # Incomplete elliptic integral of the first kind K(phi, m), also called F(phi, m)
+    E = my_ss.ellipeinc(alp, arg2) # Incomplete elliptic integral of the second kind E(phi, m)
+
+    return _psi_x_closed(x, y, kap, sin(2*alp), cos(2*alp), F, E, xy, beta, beta2)
+
+
 @vectorize([float64(float64, float64, float64, float64)])
 def psi_phi(x, y, z, gamma):
     """
@@ -238,6 +316,17 @@ def psi_phi(x, y, z, gamma):
     psi_phi_out = (2/beta2)* F/xy 
 
     return psi_phi_out
+
+
+@vectorize([float64(float64, float64, float64, float64)])
+def psi_xhat(x, y, z, gamma):
+    """
+    psi_x - psi_phi, without the prefactor e beta^2 / (2 rho^2)
+
+    This is the horizontal force less the potential term phi/rho, for use with a total energy variable.
+    """
+    return psi_x(x, y, z, gamma) - psi_phi(x, y, z, gamma)
+
 
 @vectorize([float64(float64, float64, float64, float64, float64, float64, float64)], target='parallel')
 def psi_phi0(x, y, z, gamma, dx, dy, dz):
@@ -271,11 +360,116 @@ def psi_phi0(x, y, z, gamma, dx, dy, dz):
 
 
 
+@vectorize([float64(float64, float64, float64, float64, float64, float64, float64)], target='parallel')
+def psi_x0(x, y, z, gamma, dx, dy, dz):
+    """
+    Same as psi_x, but checks for evaluation on the z and x axes.
+    
+    Numba, parallel
+    
+    There are singularities along the z and x axes.
+    This attempts to average them out. 
+    
+    """
+    
+
+    # There are singularities along these axes. 
+    # 
+    if x == 0 and y == 0:
+        # Along z axis
+        #print('Along z axis')
+        res = (psi_x(-dx/2, y, z, gamma) +  psi_x(dx/2, y, z, gamma))/2 # Average over x (same as CSR2D)
+        
+    elif y == 0 and z == 0:
+        # Along x axis
+        #print('Along x axis')
+        res = (psi_x(x, -dy/2, z, gamma) +  psi_x(x, dy/2, z, gamma))/2 # Average over y
+  
+    else:
+        res =  psi_x(x, y, z, gamma)
+
+    return res
+
+@vectorize([float64(float64, float64, float64, float64, float64, float64, float64)], target='parallel')
+def psi_xhat0(x, y, z, gamma, dx, dy, dz):
+    """
+    Same as psi_xhat, but checks for evaluation on the z and x axes.
+    
+    Numba, parallel
+    
+    There are singularities along the z and x axes.
+    This attempts to average them out. 
+    
+    """
+    
+
+    # There are singularities along these axes. 
+    # 
+    if x == 0 and y == 0:
+        # Along z axis
+        #print('Along z axis')
+        res = (psi_xhat(-dx/2, y, z, gamma) +  psi_xhat(dx/2, y, z, gamma))/2 # Average over x (same as CSR2D)
+        
+    elif y == 0 and z == 0:
+        # Along x axis
+        #print('Along x axis')
+        res = (psi_xhat(x, -dy/2, z, gamma) +  psi_xhat(x, dy/2, z, gamma))/2 # Average over y
+  
+    else:
+        res =  psi_xhat(x, y, z, gamma)
+
+    return res
+
+
+
+
+@vectorize([float64(float64, float64, float64, float64)])
+def psi_y(x, y, z, gamma):
+    """
+    Potential of the vertical force (1+x) (Ey + beta*Bx), without the prefactor e beta^2 / (2 rho^2).
+
+    Radiation and space charge. This is not Eq. 25 from Ref[1], see the note above psi_x.
+    """
+
+    # Odd in y
+    if y == 0:
+        return 0.0
+
+    beta2 = 1-1/gamma**2
+    beta = sqrt(beta2)
+
+    alp = alpha(x, y, z, gamma)
+    kap = 2*(alp - z)/beta # Simpler form of kappa
+
+    xy = np.sqrt(x**2 + y**2)
+    arg2 = -4 * (1 + x) / xy**2
+
+    # Use my numba wrapped routines
+    F = my_ss.ellipkinc(alp, arg2) # Incomplete elliptic integral of the first kind K(phi, m), also called F(phi, m)
+    E = my_ss.ellipeinc(alp, arg2) # Incomplete elliptic integral of the second kind E(phi, m)
+
+    return _psi_y_closed(x, y, kap, sin(2*alp), cos(2*alp), F, E, xy, beta, beta2)
+
+
+@vectorize([float64(float64, float64, float64, float64, float64, float64, float64)], target='parallel')
+def psi_y0(x, y, z, gamma, dx, dy, dz):
+    """
+    Same as psi_y, in parallel and with the same arguments as psi_x0.
+
+    psi_y is odd in y, so it is zero on the z and x axes and needs no averaging there.
+    """
+    return psi_y(x, y, z, gamma)
+
+
 ############ Fields #################
 @vectorize([float64(float64, float64, float64, float64)], target='parallel')
 def Es_case_B(x, y, z, gamma):
     """
     Eq.(9) from Ref[1] with no constant factor e*beta**2/rho**2.
+
+    This is the radiation (acceleration) field only. It leaves out the space charge (velocity) field,
+    which psi_s, Fx_case_B and Fy_case_B include.
+
     Note that 'x' here corresponds to 'chi = x/rho', 
     and 'z' here corresponds to 'xi = z/2/rho' in the paper. 
     """
@@ -302,7 +496,7 @@ def Es_case_B(x, y, z, gamma):
 
 
 @vectorize([float64(float64, float64, float64, float64)])
-def Fx_case_B_Chris(x, y, z, gamma):
+def Fx_case_B(x, y, z, gamma):
     """
     Force Fx by combining Ex and By from Ref. [1]
     
@@ -343,7 +537,7 @@ def Fx_case_B_Chris(x, y, z, gamma):
     return Fx_total
 
 @vectorize([float64(float64, float64, float64, float64)])
-def Fy_case_B_Chris(x, y, z, gamma):
+def Fy_case_B(x, y, z, gamma):
     """
     Force Fy by combining Ey and Bx from Ref. [1]
     
