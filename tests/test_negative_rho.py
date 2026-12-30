@@ -5,7 +5,8 @@ import pytest
 from csr3d.wake import green_mesh
 
 
-@pytest.mark.parametrize('component, sign', [('s', 1), ('phi', -1), ('Fx_IGF', -1), ('Fy_IGF', 1)])
+@pytest.mark.parametrize('component, sign', [('s', 1), ('x', -1), ('xhat', -1), ('y', 1), ('phi', -1),
+                                             ('Es_IGF', 1), ('Fx_IGF', -1), ('Fy_IGF', 1)])
 def test_negative_rho_mirrors_the_green_function(component, sign):
     kwargs = dict(density_shape=(9, 9, 17), deltas=(5e-6, 5e-6, 2.5e-6), gamma=500., component=component)
     G = green_mesh(rho=1., **kwargs)

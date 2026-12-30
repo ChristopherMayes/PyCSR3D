@@ -1,11 +1,6 @@
 import numpy as np
-import scipy.special as ss
 
-from scipy.optimize import root_scalar
-from scipy import integrate
-
-    
-from csr3d.core import psi_s, psi_phi0, psi_x0, psi_xhat0, psi_y0, Fx_case_B_Chris, Fy_case_B_Chris 
+from csr3d.core import psi_x0, psi_xhat0,  psi_y0, psi_s, psi_phi0
 
 
 def symmetric_vec(n, d):
@@ -22,17 +17,41 @@ def green_mesh(density_shape, deltas, rho=None, gamma=None, offset=(0,0,0), comp
     
     Parameters
     ----------
-    shape : tuple(int, int, int)
+    density_shape : tuple(int, int, int)
         Shape of the charge mesh
     
     deltas : tuple(float, float, float)
         mesh spacing corresonding to dx, dy, dz
         
+    rho : float
+        bending radius. Negative for a bend in the opposite direction.
+        
     gamma : float
         relativistic gamma
+        
+    component : str
+        Integrated Green functions (recommended). Convolve these with the density:
+        
+        'Es_IGF' : longitudinal field Es
+        'Fx_IGF' : horizontal force (1+x/rho) (Ex - beta*c*By)
+        'Fy_IGF' : vertical force (1+x/rho) (Ey + beta*c*Bx)
+        
+        Potentials. Convolve these with the z derivative of the density:
+        
+        's'    : potential of Es
+        'x'    : potential of the horizontal force
+        'y'    : potential of the vertical force
+        'phi'  : potential of phi/rho
+        'xhat' : 'x' less 'phi'
+        
+        All include radiation and space charge.
     
     Returns:
-        Double-sized array for the psi_s Green function
+        Double-sized array for the Green function.
+        
+        To get a wake in 1/m^2, multiply the convolution by dx*dy*dz and by
+            beta^2/rho^2    for the integrated Green functions
+            beta^2/abs(rho) for the potentials
 
     
     """
@@ -56,87 +75,37 @@ def green_mesh(density_shape, deltas, rho=None, gamma=None, offset=(0,0,0), comp
 
     
     
-    if component == 'phi':
+    if component == 'x':
+        green = rho_sign*psi_x0(*meshes, gamma, dx, dy, dz)      
+    elif component == 'xhat':
+        green = rho_sign*psi_xhat0(*meshes, gamma, dx, dy, dz)           
+    elif component == 'y':
+        green = psi_y0(*meshes, gamma, dx, dy, dz)    
+    elif component == 'phi':
         green = rho_sign*psi_phi0(*meshes, gamma, dx, dy, dz)            
     elif component == 's':
         green = psi_s(*meshes, gamma)
         
-    elif component in ['Fx_IGF', 'Fy_IGF']:
-        
-        # Pick the function
-        # Takes x, y, z, gamma
-        if component == 'Fx_IGF':
-            F = Fx_case_B_Chris
-        else:
-            F = Fy_case_B_Chris 
-
-        
-        # Flat meshes
-        X = meshes[0].flatten()
-        Y = meshes[1].flatten()
-        Z = meshes[2].flatten()
-
-        # Select special points for IGF
-        ix_for_IGF = np.where(abs(Z)<dz*1.5)
-        # Select special points for IGF
-       # ix_for_IGF = np.where(np.logical_and( abs(Z)<dz*2, abs(X)<dx*2 ))        
-        
-
-        print(f'IGF for {len(ix_for_IGF[0])} points...')
-        
-        X_special = X[ix_for_IGF]
-        Y_special = Y[ix_for_IGF]
-        Z_special = Z[ix_for_IGF]
-
-        # evaluate special
-        f3 = lambda x, y, z: IGF_z(F, x, y, z, dx, dy, dz, gamma)/dz
-        
-        res = map(f3, X_special, Y_special, Z_special)
-        G_short = np.array(list(res))
-        
-        print(f'Done. Starting midpoint method...')
-        
-        # Simple midpoint evaluation
-        G = F(X, Y, Z, gamma)
-        # Fill with IGF
-        G[ix_for_IGF] = G_short
-        
-        # reshape
-        green = G.reshape(meshes[0].shape)
-
-        # The horizontal force points the other way when the bend does
-        if component == 'Fx_IGF':
-            green = rho_sign*green
-        
-    elif component in ['x', 'xhat', 'y']:
-        # Potentials of the same forces as 'Fx_IGF' and 'Fy_IGF'. Convolve with the z derivative of the density.
-        psi0 = {'x': psi_x0, 'xhat': psi_xhat0, 'y': psi_y0}[component]
-        green = psi0(*meshes, gamma, dx, dy, dz)
-        # The horizontal force points the other way when the bend does
-        if component != 'y':
-            green = rho_sign*green
+    elif component == 'Es_IGF':
+        green = IGF_z(psi_s, *meshes, dz, gamma)
+    elif component == 'Fx_IGF':
+        green = rho_sign*IGF_z(psi_x0, *meshes, dz, gamma, dx, dy, dz)
+    elif component == 'Fy_IGF':
+        green = IGF_z(psi_y0, *meshes, dz, gamma, dx, dy, dz)
 
     else:
         raise ValueError(f'Unknown component: {component}')
     
     return green
-    
 
-    
-def IGF_z(func, x, y, z, dx, dy, dz, gamma):
+
+def IGF_z(potential, x, y, z, dz, gamma, *args):
     """
-    Special Integrated Green Function (IGF) in the z direction only
+    Integrated Green function (IGF): the average of a force over a mesh cell in z.
     
+    The force is d(potential)/dz / 2, so its integral over the cell is exactly the difference of the
+    potential between the two ends. No quadrature is needed. The integration is in z only, not x and y.
+    
+    All coordinates are scaled, as in csr3d.core. args are passed on to the potential after gamma.
     """
-    
-    func_x = lambda x: func(x, y, z, gamma)
-    func_z = lambda z: func(x, y, z, gamma)
-
-    if abs(z) < 1e-14:
-        if (abs(x) < 1e-14) and (abs(y)< 1e-14):
-            return 0
-
-    return integrate.quad(func_z, z-dz/2, z+dz/2, 
-                          points = [z], 
-                          epsrel=1e-4, # Coarse
-                          limit=50)[0]        
+    return (potential(x, y, z + dz/2, gamma, *args) - potential(x, y, z - dz/2, gamma, *args))/(2*dz)
