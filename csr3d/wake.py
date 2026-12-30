@@ -103,6 +103,10 @@ def green_mesh(density_shape, deltas, rho=None, gamma=None, offset=(0,0,0), comp
         
         # reshape
         green = G.reshape(meshes[0].shape)
+
+        # The horizontal force points the other way when the bend does
+        if component == 'Fx_IGF':
+            green = rho_sign*green
         
     elif component in ['x', 'xhat', 'y']:
         raise ValueError(f"Component '{component}' was removed, because the formula it reproduced is incorrect. "
