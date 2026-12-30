@@ -31,6 +31,42 @@ Use the components `'Fx_IGF'` and `'Fy_IGF'` of `green_mesh` for the transverse 
 The components `'x'`, `'xhat'` and `'y'` are potentials of the same forces, in closed form. Convolve them with the z derivative of the density, as for `'s'`. Up to v0.2.0 these three names gave the potentials of Cai and Ding (Eqs. 24, 25 and B7), which are for the force in the right column. The derivation is in [docs/derivation.md](docs/derivation.md).
 
 
+## Computing a wake
+
+`green_mesh` makes the Green functions, and `fftconvolve3` convolves them with the bunch. There are two kinds:
+
+| Components | Convolve with | Multiply by, for a wake in 1/m² |
+|---|---|---|
+| `'Es_IGF'`, `'Fx_IGF'`, `'Fy_IGF'` | the density | β²/ρ² · dx dy dz |
+| `'s'`, `'x'`, `'y'`, `'xhat'`, `'phi'` | the z derivative of the density | β²/\|ρ\| · dx dy dz |
+
+### Integrated Green functions in closed form
+
+The integrated Green functions (IGF) are recommended. They are exact integrals of the force over a mesh cell in z: the difference of the potential between the two ends of the cell. They need no numerical quadrature and no derivative of the density.
+
+These are errors against a direct sum of exact Liénard-Wiechert fields, for a round Gaussian bunch with σ = 10 µm, ρ = 1 m and γ = 500 on a mesh that covers ±5σ.
+
+Horizontal wake at the centre of the bunch, against the quadrature that `'Fx_IGF'` used up to v0.2.0:
+
+| Mesh | Closed form | Quadrature |
+|---|---|---|
+| 17 × 17 × 33 | 1.1% | 7.5% |
+| 33 × 33 × 65 | 0.3% | 2.2% |
+| 65 × 65 × 129 | 0.1% | 0.8% |
+
+The closed form is also about five times faster to compute.
+
+Longitudinal wake, largest error at seven points in the bunch, relative to the wake at the centre. `'s'` has the exact derivative of the density here:
+
+| Mesh | `'Es_IGF'` | `'s'` |
+|---|---|---|
+| 33 × 33 × 65 | 9% | 47% |
+| 65 × 65 × 129 | 7% | 22% |
+| 129 × 129 × 257 | 3% | 10% |
+
+The longitudinal wake needs the finest mesh. Its error comes from the space charge field, so it is a larger fraction of the wake in a weaker bend. At ρ = 25 m, `'Es_IGF'` is off by up to about 10% of the peak on the 65 × 65 × 129 mesh, and 6% on the 129 × 129 × 257 mesh.
+
+
 Also see:
 www.github.com/weiyuanlou/PyCSR2D
 
