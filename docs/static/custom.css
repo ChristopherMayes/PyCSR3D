@@ -1,0 +1,6 @@
+/* A display equation wider than the column scrolls inside itself. */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.35rem;
+}

@@ -1,174 +1,267 @@
-# The potentials and their derivation
+---
+title: Exact potentials for the 3D steady-state CSR wakefield
+short_title: Exact potentials
+abstract: |
+  The wakefield of a bunch moving on a circle can be computed by convolving its charge density with the field of a point charge. This field is strongly peaked near the charge, and is therefore difficult to use directly on a grid. Here we derive potentials whose derivatives along the bunch are the longitudinal field and the two transverse forces of a point charge, with the curvature factor on the complete Lorentz force. The potentials are closed forms in terms of incomplete elliptic integrals. They include radiation and space charge, and make no approximation in the energy or in the retarded angle. We also show how the potentials of Cai and Ding follow from the same steps.
+---
 
-`psi_s`, `psi_x` and `psi_y` in `csr3d/core.py` are potentials of the longitudinal field and of the two transverse forces of a charge that moves on a circle. Their derivative along the bunch is the force:
+## Introduction
 
-```math
+Coherent synchrotron radiation (CSR) is an important and often detrimental effect in particle accelerators. In the steady state, when a bunch has been in a bend for long enough, the force between two particles does not depend on time. For a bunch that is small compared to the bending radius it depends only on their relative position, and the wakefield can be computed by a convolution.
+
+In 2017 Cai developed a two-dimensional steady-state model without approximations in the retarded angle or the energy [@cai2017], and in 2020 Cai and Ding extended it to three dimensions [@cai2020]. The formulas for the forces are difficult to use numerically because of a strong singularity at the origin. Their solution is to find potential functions for the forces and to integrate by parts, so that the density is differentiated instead.
+
+In 2021 Mayes used the Lorentz force with the curvature factor on both the electric and the magnetic field [@mayes2021]. The potentials of Cai and Ding are for a different transverse force, and therefore could not be used. The force was instead integrated numerically over the grid cells near the origin, which is slow and limits the accuracy on a coarse grid.
+
+Here we derive the potentials for this force. The derivation starts from the Liénard-Wiechert potentials and requires only two integrals, both of which are elliptic.
+
+## Geometry
+
+:::{figure} figures/geometry.svg
+:label: fig-geometry
+:alt: The orbit seen from above. The source is on the orbit, and its retarded position is behind it by the arc beta kappa. The observer is ahead of the source, at the distance x outside the orbit. The angle at the center between the retarded position and the observer is 2 alpha, and between the source and the observer it is 2 xi. A dashed line of length kappa joins the retarded position to the observer.
+:width: 90%
+
+Geometry of a source particle and an observation particle, seen from above for $y = 0$. The solid red dot is the source at the current time, and the open circle is its retarded position. The dashed line is the path of the field that arrives at the observation particle now, during which the source has moved along the arc $\beta\kappa$. All lengths are in units of the bending radius. The figure is drawn to scale for $\beta = 0.6$, because at a realistic energy the source nearly catches up with its own field.
+:::
+
+[](#fig-geometry) shows the geometry. All lengths are in units of the bending radius ρ, and the charge is left out of the formulas. The coordinates $x$, $y$ and $\xi = (z - z')/2\rho$ are the $\chi$, $\zeta$ and $\xi$ of Cai and Ding.
+
+The source particle moves on the unit circle with speed β. The observation particle is at radius $q \equiv 1 + x$ and height $y$, and is ahead of the source by the angle $2\xi$. The field that it sees was emitted when the source was at its retarded position, which is behind the observation particle by the angle $2\alpha$. The distance between these two points is
+
+```{math}
+:enumerated: false
+
+\kappa^2 = x^2 + y^2 + 4 q \sin^2\alpha = a - 2 q \cos 2\alpha, \qquad a = 1 + q^2 + y^2.
+```
+
+While the field travels this distance, the source moves along the arc $\beta\kappa$. Therefore
+
+```{math}
+:enumerated: false
+
+\xi = \alpha - \frac{\beta\kappa}{2}, \qquad D = \kappa - \beta q \sin 2\alpha, \qquad d\xi = \frac{D}{\kappa}\, d\alpha \quad \text{at fixed } x, y.
+```
+
+in which $D$ is the factor that appears in the denominator of the Liénard-Wiechert potentials.
+
+## The potentials
+
+We define the potentials $\psi_s$, $\psi_x$ and $\psi_y$ by
+
+```{math}
+:enumerated: false
+
 E_s = \frac{\beta^2}{2}\frac{\partial\psi_s}{\partial\xi}, \qquad
 (1+x)(E_x - \beta B_y) = \frac{\beta^2}{2}\frac{\partial\psi_x}{\partial\xi}, \qquad
 (1+x)(E_y + \beta B_x) = \frac{\beta^2}{2}\frac{\partial\psi_y}{\partial\xi}.
 ```
 
-They are exact, and they hold for the radiation and space charge fields together. This page states them and derives them from the Liénard-Wiechert potentials. [`tests/test_derivation.py`](../tests/test_derivation.py) repeats the derivation with computer algebra, and checks that the result is identical to the code.
+It is useful to define
 
-## Notation
+```{math}
+:enumerated: false
 
-Lengths are in units of the bending radius ρ, and the charge e is left out. The coordinates $`x, y, \xi`$ are the scaled $`\chi, \zeta, \xi`$ of Cai and Ding, [PRAB 23, 014402](https://doi.org/10.1103/PhysRevAccelBeams.23.014402).
-
-![The orbit seen from above. The source is on the orbit, and its retarded position is behind it by the arc beta kappa. The observer is ahead of the source, at the distance x outside the orbit. The angle at the centre between the retarded position and the observer is 2 alpha, and between the source and the observer it is 2 xi. A dashed line of length kappa joins the retarded position to the observer.](figures/geometry.svg)
-
-The source moves on the unit circle with speed β. The observer is at radius $`q = 1 + x`$ and height $`y`$ above the plane of the orbit, and is ahead of the present position of the source by the angle $`2\xi`$. The field at the observer left the source at its retarded position, which is behind the observer by the angle $`2\alpha`$. The distance between the two is κ:
-
-```math
-\kappa^2 = x^2 + y^2 + 4 q \sin^2\alpha = a - 2 q \cos 2\alpha, \qquad a = 1 + q^2 + y^2.
+\begin{gathered}
+r^2 = x^2 + y^2, \qquad m = -\frac{4q}{r^2}, \qquad d = r^2 + 4q, \\
+u_\pm = q^2 - 1 \pm y^2, \qquad g = 2q - \beta^2 a.
+\end{gathered}
 ```
 
-While the field travels the distance κ, the source moves along the arc βκ, so
+and to write $F \equiv F(\alpha|m)$ and $E \equiv E(\alpha|m)$ for the incomplete elliptic integrals of the first and second kind.
 
-```math
-\xi = \alpha - \frac{\beta\kappa}{2}, \qquad D = \kappa - \beta q \sin 2\alpha, \qquad d\xi = \frac{D}{\kappa}\, d\alpha \quad \text{at fixed } x, y.
-```
+### Longitudinal potential
 
-The figure is drawn for y = 0.
+$$
+\psi_s = -\frac{1 - \beta^2 q \cos 2\alpha}{\beta^2 q D}
+$$ (eq-psi-s)
 
-## Results
+This is the potential of Cai and Ding for the longitudinal field, and it contains no integral.
 
-F and E are the incomplete elliptic integrals of the first and second kind, $`F(\alpha|m)`$ and $`E(\alpha|m)`$, with
+### Horizontal potential
 
-```math
-m = -\frac{4q}{r^2}, \qquad r^2 = x^2 + y^2, \qquad d = r^2 + 4q, \qquad u_\pm = q^2 - 1 \pm y^2, \qquad g = 2q - \beta^2 a.
-```
+$$
+\begin{aligned}
+\psi_x = {} & \frac{1 + \beta^2 q}{\beta^2 r}\,F + \frac{u_- - \beta^2 q\, u_+}{\beta^2 r d}\,E + \frac{g\, u_- \sin 2\alpha}{\beta^2 r^2 d\, \kappa} \\[4pt]
+& - \frac{q\,(q - \cos 2\alpha)(1 - \beta^2 \cos 2\alpha)}{\beta \kappa D} + \frac{x \sin 2\alpha}{D}
+\end{aligned}
+$$ (eq-psi-x)
 
-**Longitudinal potential**
+### Vertical potential
 
-```math
-\psi_s = -\frac{1 - \beta^2 q \cos 2\alpha}{\beta^2 q D} \tag{1}
-```
+$$
+\psi_y = y \left[ \frac{F}{r} + \frac{g}{\beta^2 r d}\,E + \frac{2 q g \sin 2\alpha}{\beta^2 r^2 d\, \kappa} - \frac{q\,(1 - \beta^2 \cos 2\alpha)}{\beta \kappa D} \right]
+$$ (eq-psi-y)
 
-**Horizontal potential**
+These are exact for any energy. The functions `psi_s` and `psi_y` in `csr3d/core.py` are Eqs. [](#eq-psi-s) and [](#eq-psi-y), and `psi_x` is Eq. [](#eq-psi-x) plus the constant $1/\beta$. Such a constant has no effect on the force or on the wakefield.
 
-```math
-\psi_x = \frac{1 + \beta^2 q}{\beta^2 r}\,F + \frac{u_- - \beta^2 q\, u_+}{\beta^2 r d}\,E + \frac{g\, u_- \sin 2\alpha}{\beta^2 r^2 d\, \kappa} - \frac{q\,(q - \cos 2\alpha)(1 - \beta^2 \cos 2\alpha)}{\beta \kappa D} + \frac{x \sin 2\alpha}{D} \tag{2}
-```
+:::{figure} figures/potentials.svg
+:label: fig-potentials
+:alt: Three panels with psi_s, psi_x and psi_y against xi on a scale that is logarithmic on both sides of zero. All three change fastest close to the source. Ahead of the source psi_s rises slowly from about minus 400 to 0.
+:width: 90%
 
-**Vertical potential**
+Potentials of the longitudinal field (top), the horizontal force (middle) and the vertical force (bottom) along the bunch, for $x = y = 10^{-5}$ and $\gamma = 500$. For a bending radius of 1 m this is an offset of 10 μm in each plane. The horizontal scale is logarithmic on both sides of the source. The rapid change near $|\xi| \approx r/2\gamma$ is mostly due to space charge, and the long tail of $\psi_s$ ahead of the source is due to radiation.
+:::
 
-```math
-\psi_y = y \left[ \frac{F}{r} + \frac{g}{\beta^2 r d}\,E + \frac{2 q g \sin 2\alpha}{\beta^2 r^2 d\, \kappa} - \frac{q\,(1 - \beta^2 \cos 2\alpha)}{\beta \kappa D} \right] \tag{3}
-```
+[](#fig-potentials) shows the potentials for a point close to the orbit. Interestingly, the horizontal force at a small distance behind the source is about three times the force at the same distance ahead of it. This is because the first term of Eq. [](#eq-psi-x) grows as the logarithm of the retarded angle α, and α is proportional to ξ behind the source but only to $\xi^{1/3}$ ahead of it.
 
-`psi_s` and `psi_y` in the code are Eqs. 1 and 3. `psi_x` in the code is Eq. 2 plus the constant 1/β. A constant in ξ has no effect on the force, on the wake or on the integrated Green function.
+## Derivation
 
-## 1. Potentials of the source
+### Fields of the source
 
-The Liénard-Wiechert potentials are $`\phi = 1/D`$ and $`\mathbf{A} = \boldsymbol{\beta}_\text{ret}\,\phi`$. Along the x and s directions at the observer,
+The Liénard-Wiechert potentials of the source are $\phi = 1/D$ and $\mathbf{A} = \boldsymbol{\beta}_\text{ret}\,\phi$, where $\boldsymbol{\beta}_\text{ret}$ is its velocity at the retarded position. The components along the axes of the observation particle are
 
-```math
+```{math}
+:enumerated: false
+
 \phi = \frac{1}{D}, \qquad A_x = \frac{\beta \sin 2\alpha}{D}, \qquad A_s = \frac{\beta \cos 2\alpha}{D}, \qquad A_y = 0.
 ```
 
-## 2. Steady state
+In the steady state these are functions of the angle θ of the observation particle and of the time only through $\theta - \beta t = 2\xi$. The derivatives are therefore related by
 
-The field pattern rotates rigidly with the source. So $`\phi`$, $`A_x`$ and $`A_s`$ depend on the angle θ of the observer and on time only through $`\theta - \beta t = 2\xi`$:
+```{math}
+:enumerated: false
 
-```math
 \frac{\partial}{\partial t} = -\beta \frac{\partial}{\partial\theta}, \qquad \frac{\partial}{\partial\theta} = \frac{1}{2}\frac{\partial}{\partial\xi}.
 ```
 
-## 3. Forces in terms of the potentials
+This is the step that makes the rest possible, because every derivative with respect to time or angle becomes a derivative along the bunch.
 
-The test particle has the velocity β along s. With $`\mathbf{E} = -\nabla\phi - \partial_t\mathbf{A}`$ and $`\mathbf{B} = \nabla\times\mathbf{A}`$ in cylindrical coordinates,
+### Forces
 
-```math
-E_x - \beta B_y = -\frac{\partial\phi}{\partial x} + \frac{\beta}{q}\frac{\partial (q A_s)}{\partial x} + \beta\left(1 - \frac{1}{q}\right)\frac{\partial A_x}{\partial\theta},
-\qquad
-E_y + \beta B_x = -\frac{\partial}{\partial y}\left(\phi - \beta A_s\right).
+The observation particle moves with velocity β along $s$. Using $\mathbf{E} = -\nabla\phi - \partial_t\mathbf{A}$ and $\mathbf{B} = \nabla\times\mathbf{A}$ in cylindrical coordinates, the transverse forces are
+
+```{math}
+:enumerated: false
+
+\begin{aligned}
+E_x - \beta B_y &= -\frac{\partial\phi}{\partial x} + \frac{\beta}{q}\frac{\partial (q A_s)}{\partial x} + \beta\left(1 - \frac{1}{q}\right)\frac{\partial A_x}{\partial\theta}, \\[4pt]
+E_y + \beta B_x &= -\frac{\partial}{\partial y}\left(\phi - \beta A_s\right).
+\end{aligned}
 ```
 
-Multiplying by the curvature factor $`q`$ and using step 2 gives
+Multiplying by the curvature factor $q$ gives
 
-```math
+```{math}
+:enumerated: false
+
 F_x \equiv q\,(E_x - \beta B_y) = -\frac{\partial}{\partial x}\Big[q\,(\phi - \beta A_s)\Big] + \phi + \frac{\beta x}{2}\frac{\partial A_x}{\partial\xi},
 ```
 
-```math
+```{math}
+:enumerated: false
+
 F_y \equiv q\,(E_y + \beta B_x) = -\frac{\partial}{\partial y}\Big[q\,(\phi - \beta A_s)\Big],
 \qquad
 E_s = -\frac{1}{2q}\frac{\partial}{\partial\xi}\Big(\phi - \beta q A_s\Big).
 ```
 
-The derivatives with respect to x and y are at fixed ξ.
+where the derivatives with respect to $x$ and $y$ are taken at fixed ξ. The longitudinal field and the vertical force are each a derivative of a single function. The horizontal force has two additional terms. The first is the potential $\phi$ itself, and the second vanishes on the orbit.
 
-## 4. Integration over ξ
+### Integration along the bunch
 
-Each potential is the integral of its force over ξ, times 2/β². The derivatives with respect to x and y commute with the integration over ξ, so only two integrals are needed. With $`d\xi = (D/\kappa)\,d\alpha`$ the factor D cancels:
+The potentials are the integrals of these forces over ξ, multiplied by $2/\beta^2$. The derivatives with respect to $x$ and $y$ can be taken outside of the integrals, so there are only two integrals to do. Both simplify because the factor $D$ in $d\xi = (D/\kappa)\,d\alpha$ cancels the denominator of the potentials:
 
-```math
+```{math}
+:enumerated: false
+
 U \equiv \int \phi\, d\xi = \int \frac{d\alpha}{\kappa} = \frac{F(\alpha|m)}{r},
 ```
 
-```math
-V \equiv \int q\,(\phi - \beta A_s)\, d\xi = \int \frac{q\,(1 - \beta^2\cos 2\alpha)}{\kappa}\, d\alpha
-= \left(q - \frac{\beta^2 a}{2}\right)\frac{F(\alpha|m)}{r} + \frac{\beta^2}{2}\, r\, E(\alpha|m).
+```{math}
+:enumerated: false
+
+\begin{aligned}
+V \equiv \int q\,(\phi - \beta A_s)\, d\xi &= \int \frac{q\,(1 - \beta^2\cos 2\alpha)}{\kappa}\, d\alpha \\[4pt]
+&= \left(q - \frac{\beta^2 a}{2}\right)\frac{F(\alpha|m)}{r} + \frac{\beta^2}{2}\, r\, E(\alpha|m).
+\end{aligned}
 ```
 
-Here F and E are the incomplete elliptic integrals of the first and second kind, $`r^2 = x^2 + y^2`$ and $`m = -4q/r^2`$. This uses $`\kappa = r\sqrt{1 - m\sin^2\alpha}`$ and $`\cos 2\alpha = (a - \kappa^2)/2q`$.
+The last step uses $\kappa = r\sqrt{1 - m\sin^2\alpha}$ and $\cos 2\alpha = (a - \kappa^2)/2q$.
 
-The longitudinal potential follows from $`E_s`$ in step 3 without an integral. This is Eq. 1:
+The longitudinal potential does not need an integral:
 
-```math
-\psi_s = -\frac{\phi - \beta q A_s}{\beta^2 q} \tag{4}
+$$
+\psi_s = -\frac{\phi - \beta q A_s}{\beta^2 q}
+$$ (eq-psi-s-from-phi)
+
+The vertical potential is a derivative of $V$:
+
+$$
+\psi_y = -\frac{2}{\beta^2}\frac{\partial V}{\partial y}
+$$ (eq-psi-y-from-v)
+
+The horizontal potential contains the two additional terms:
+
+$$
+\psi_x = \frac{2}{\beta^2}\left(U - \frac{\partial V}{\partial x}\right) + \frac{x \sin 2\alpha}{D}
+$$ (eq-psi-x-from-v)
+
+Equation [](#eq-psi-s-from-phi) is Eq. [](#eq-psi-s). Carrying out the derivatives in Eqs. [](#eq-psi-y-from-v) and [](#eq-psi-x-from-v), as described in the [appendix](#sec-derivatives), gives Eqs. [](#eq-psi-y) and [](#eq-psi-x).
+
+Note that the fields are never separated into a velocity and an acceleration part. The closed forms are therefore for radiation and space charge together.
+
+The package also provides $\psi_\phi = 2U/\beta^2$, the potential of the term $\phi$, and $\hat\psi_x = \psi_x - \psi_\phi$. The latter is the horizontal force without the term $\phi$, for use when the total energy is a dynamical variable.
+
+## Comparison with previous work
+
+### Cai and Ding
+
+The transverse forces of Cai and Ding [@cai2020, Eqs. 14 and 15] are $E_x - \beta q B_y$ and $E_y + \beta q B_x$, with the curvature factor on the magnetic field only. This is the force on an observation particle with velocity $\beta q$, which has the same angular velocity as the source. The [section on transverse forces](#fig-test-particles) illustrates the difference.
+
+Such a particle stays at a fixed position relative to the source, and the force on it is exactly a gradient, $-\nabla(\phi - \beta q A_s)$. The same steps then give
+
+```{math}
+:enumerated: false
+
+W \equiv \int (\phi - \beta q A_s)\, d\xi = V - x\,U, \qquad \Psi_x = -\frac{2}{\beta^2}\frac{\partial W}{\partial x}, \qquad \Psi_y = -\frac{2}{\beta^2}\frac{\partial W}{\partial y}
 ```
 
-The vertical potential is a derivative of V:
+These reproduce the potentials of Cai and Ding, which are Eqs. 24 and 25 for the radiation together with Eq. B7 for the space charge. For $\Psi_x$ the two are identical up to the constant $1/\beta q$. For $\Psi_y$ they are identical only when the sign of the last term of $\Psi_y$ in Eq. B7 is reversed. This also follows from the fields in the same paper. There is also a simple physical check: with the sign as printed, two like charges close to each other would attract vertically. With the reversed sign the force between them approaches the Coulomb repulsion of two charges moving on a straight line, as it should.
 
-```math
-\psi_y = -\frac{2}{\beta^2}\frac{\partial V}{\partial y} \tag{5}
-```
+However, the particles in a bunch have nearly the same energy, and therefore nearly the same speed rather than the same angular velocity. For these the force is that of the previous section.
 
-The horizontal potential has two more terms, from $`\phi`$ and from $`A_x`$:
+### Stupakov
 
-```math
-\psi_x = \frac{2}{\beta^2}\left(U - \frac{\partial V}{\partial x}\right) + \frac{x \sin 2\alpha}{D} \tag{6}
-```
+In 2022 Stupakov formulated the equations of motion using a Hamiltonian in which $s$ is the independent variable [@stupakov2022]. The self-field enters it as $(1 + \kappa x)(\phi - \beta_0 A_s)$ (Eq. A8), where κ is there the curvature of the orbit. This is the integrand of $V$. The equation of motion for $x$ (Eq. A18) has the curvature factor on the complete transverse force, as we have here.
 
-Also $`\psi_\phi = 2U/\beta^2`$, so $`\hat\psi_x = \psi_x - \psi_\phi`$ is Eq. 6 without U.
+Stupakov also derived an analytic formula for the horizontal force on a small ultrarelativistic bunch, and compared it with PyCSR3D. [](validation.md) repeats this comparison with the potentials above.
 
-## 5. The derivatives
+## Use as a Green function
 
-At fixed ξ, α depends on x and y. Differentiating $`\xi = \alpha - \beta\kappa/2`$ gives
+In a discrete convolution the force is integrated over each grid cell. The integral over a cell along the bunch is exactly the difference of the potential between its two ends, so the integrated Green function requires no numerical integration. This is described in [](#sec-igf).
 
-```math
+## Summary
+
+We have derived closed forms for the potentials of the longitudinal field and the two transverse forces of a point charge moving on a circle. They follow from two elliptic integrals and are exact in the energy and in the retarded angle. Computer algebra confirms that they are identical to the functions in the package, as described in [](validation.md).
+
+The potentials are for the steady state only. They do not describe the entrance to and exit from a bend, or the shielding by a vacuum chamber.
+
+(sec-derivatives)=
+## Appendix: Derivatives at fixed ξ
+
+The derivatives in Eqs. [](#eq-psi-y-from-v) and [](#eq-psi-x-from-v) are at fixed ξ, whereas $V$ is given as a function of α. Differentiating $\xi = \alpha - \beta\kappa/2$ gives
+
+```{math}
+:enumerated: false
+
 \frac{\partial\alpha}{\partial x} = \frac{\beta\,(q - \cos 2\alpha)}{2D}, \qquad \frac{\partial\alpha}{\partial y} = \frac{\beta\, y}{2D}.
 ```
 
-So $`\partial V/\partial x`$ at fixed ξ is $`\partial V/\partial x`$ at fixed α plus $`(\partial V/\partial\alpha)(\partial\alpha/\partial x)`$, with $`\partial V/\partial\alpha = q\,(1 - \beta^2\cos 2\alpha)/\kappa`$. The derivatives at fixed α need
+The derivative $\partial V/\partial x$ at fixed ξ is then the derivative at fixed α plus $(\partial V/\partial\alpha)(\partial\alpha/\partial x)$, where $\partial V/\partial\alpha = q\,(1 - \beta^2\cos 2\alpha)/\kappa$. The derivatives at fixed α are
 
-```math
+```{math}
+:enumerated: false
+
 \frac{\partial F}{\partial m} = \frac{E}{2m(1-m)} - \frac{F}{2m} - \frac{r \sin 2\alpha}{4(1-m)\,\kappa},
 \qquad
 \frac{\partial E}{\partial m} = \frac{E - F}{2m},
 ```
 
-```math
+```{math}
+:enumerated: false
+
 \frac{\partial m}{\partial x} = -\frac{4}{r^2} + \frac{8qx}{r^4}, \qquad \frac{\partial m}{\partial y} = \frac{8qy}{r^4}.
 ```
 
-Substituting these into Eqs. 5 and 6 gives Eqs. 3 and 2. The terms with F and E come from the derivatives at fixed α. The term with 1/κ comes from $`\partial F/\partial m`$, and the term with 1/κD from $`\partial\alpha/\partial x`$ or $`\partial\alpha/\partial y`$. Here $`1 - m = d/r^2`$.
-
-## Remarks
-
-**Radiation and space charge.** The potentials φ and **A** give the total field. The derivation never splits it into the velocity and acceleration fields, so the closed forms hold for the two together.
-
-**Integrated Green function.** The integral of a force over a mesh cell in ξ is the difference of ψ between the two ends, times β²/2. This is what `IGF_z` in `csr3d/wake.py` uses.
-
-**The potentials of Cai and Ding.** Their transverse forces, $`E_x - \beta q B_y`$ and $`E_y + \beta q B_x`$, are the forces on a test particle with the velocity βq. That is a particle that rotates with the source, with the same angular velocity. For such a particle the force is exactly a gradient, $`-\nabla(\phi - \beta q A_s)`$, and the same steps with
-
-```math
-W \equiv \int (\phi - \beta q A_s)\, d\xi = V - x\,U, \qquad \Psi_x = -\frac{2}{\beta^2}\frac{\partial W}{\partial x}, \qquad \Psi_y = -\frac{2}{\beta^2}\frac{\partial W}{\partial y}
-```
-
-reproduce their potentials: Eq. 24 and 25 together with the space charge terms of Eq. B7. The match is exact for Ψx, up to the constant 1/βq. For Ψy it is exact only if the last term of Ψy in Eq. B7 has the opposite sign.
-
-Particles with the same energy have the same speed, not the same angular velocity. The force for that case is the one in step 3.
-
-**Hamiltonian form.** Stupakov, [PRAB 25, 014401](https://doi.org/10.1103/PhysRevAccelBeams.25.014401), writes the equations of motion with s as the independent variable. The self-field enters his Hamiltonian (Eq. A8) as $`(1 + \kappa x)(\phi - \beta_0 A_s)`$, which is the integrand of V in step 4. His equation for x (Eq. A18) has the factor $`1 + \kappa x`$ on the whole transverse force, as in step 3.
+with $1 - m = d/r^2$. The terms with $F$ and $E$ in Eqs. [](#eq-psi-x) and [](#eq-psi-y) come from the derivatives at fixed α. The term with $1/\kappa$ comes from $\partial F/\partial m$, and the term with $1/\kappa D$ comes from the derivative of α.

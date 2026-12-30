@@ -1,0 +1,45 @@
+---
+title: Validation
+---
+
+Here we compare PyCSR3D with results that do not use its formulas. The potentials are checked first for a point charge, and then the wakefield is checked for a Gaussian bunch against an analytic formula, a direct sum of the fields, and another code.
+
+## Potentials
+
+The derivative of each transverse potential along the bunch must be the force of a point charge. In extended precision, the two agree to at least 15 digits at random points. The functions in the package use double precision and an approximate solution for the retarded angle, which limits their accuracy. Their differences agree with the integral of the exact force to within 0.2% at typical positions in a bunch, for γ = 500 and γ = 5000.
+
+The [derivation](derivation.md) has also been repeated using computer algebra. The result is identical to the functions in the package, and to the equations as they are written on that page.
+
+## Wakefield of a Gaussian bunch
+
+The test bunch is parameter set A of Mayes [@mayes2021]: a spherically symmetric Gaussian with an rms size of 10 μm, in a bend with a radius of 1 m. The reference method is a direct sum of the Liénard-Wiechert fields, because it uses neither a grid nor a potential, and because every source particle is on its own circle.
+
+[](#tab-stupakov) compares the horizontal force with this reference and with the analytic formula of Stupakov [@stupakov2022, Eq. 42]. The analytic formula agrees with the direct sum to about one part in $10^4$. The IGF agrees to within 0.1% at $z = 0$, and to about 0.2% elsewhere due to the finite size of the grid cells.
+
+:::{table} Horizontal force in units of $Q/\rho\sigma_z$ at six points in the plane $y = 0$, for the test bunch with γ = 2000. The formula of Stupakov is for γ = ∞, so the space charge force of a straight beam has been added to it. The last column is computed on a grid of 65 × 65 × 129 points that covers ±5σ in each dimension.
+:label: tab-stupakov
+
+| x/σ | z/σ | Stupakov | Direct sum | `'Fx_IGF'` |
+|---|---|---|---|---|
+| 0 | 0 | 2.9478 | 2.9480 | 2.9457 |
+| 1.25 | 0 | 2.6965 | 2.6967 | 2.6954 |
+| −1.25 | 0 | 2.6792 | 2.6796 | 2.6783 |
+| 0 | 0.94 | 1.8399 | 1.8402 | 1.8426 |
+| 0 | −0.94 | 2.3103 | 2.3102 | 2.3051 |
+| 1.25 | 0.94 | 1.6779 | 1.6784 | 1.6805 |
+:::
+
+
+The horizontal wakefield along the bunch also agrees with the particle code LW3D to within 1% of its peak, for γ = 500. This is an independent check, because LW3D computes the fields of individual particles without smoothing.
+
+The longitudinal and vertical wakefields are compared with the direct sum only. At $z = 0$ they agree to within 0.5%, but the errors of the longitudinal wakefield are larger elsewhere, as described in [](#sec-igf).
+
+## Running the tests
+
+All of these comparisons are in the test suite, which takes about half a minute:
+
+```bash
+python -m pytest tests
+```
+
+The comparison with the fields of a point charge requires mpmath, and the computer algebra requires sympy.

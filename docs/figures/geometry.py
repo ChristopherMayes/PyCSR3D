@@ -36,7 +36,7 @@ def point(t, radius=1.):
 
 
 def angle_arc(ax, t1, t2, radius, label, color):
-    """Arc about the centre between two angles from the vertical, with a label at its middle"""
+    """Arc about the center between two angles from the vertical, with a label at its middle"""
     ax.add_patch(Arc((0, 0), 2*radius, 2*radius, theta1=90 - np.degrees(t2), theta2=90 - np.degrees(t1),
                      color=color, lw=1.2))
     ax.text(*point((t1 + t2)/2, radius + 0.07), label, color=color, ha='center', va='center', fontsize=13)
@@ -61,16 +61,16 @@ def main():
                                  color=ORBIT, lw=1.6))
     ax.text(*point(np.radians(-63), 0.93), 'orbit', color=ORBIT, ha='center', va='center', rotation=63)
 
-    centre, ret, src, obs = np.zeros(2), point(T_RET), point(T_SRC), point(T_OBS, Q)
+    center, ret, src, obs = np.zeros(2), point(T_RET), point(T_SRC), point(T_OBS, Q)
 
     # Radii
     for end in (ret, src, obs):
-        ax.plot(*np.array([centre, end]).T, color=MUTED, lw=0.9)
+        ax.plot(*np.array([center, end]).T, color=MUTED, lw=0.9)
     ax.text(*(point(T_RET, 0.72) + [-0.05, -0.02]), '$1$', color=MUTED, ha='center', va='center')
     ax.text(*(point(T_OBS, 1 + X/2) + [0.05, -0.03]), '$x$', color=OBSERVER, ha='center', va='center', fontsize=13)
     ax.plot(*np.array([point(T_OBS), obs]).T, color=OBSERVER, lw=1.6)
 
-    # Angles at the centre
+    # Angles at the center
     angle_arc(ax, T_RET, T_OBS, 0.30, r'$2\alpha$', INK)
     angle_arc(ax, T_SRC, T_OBS, 0.56, r'$2\xi$', INK)
 
@@ -91,7 +91,7 @@ def main():
     ax.plot(*ret, 'o', ms=8, mfc='white', mec=SOURCE, mew=1.8, zorder=5)
     ax.plot(*src, 'o', ms=8, color=SOURCE, zorder=5)
     ax.plot(*obs, 'o', ms=8, color=OBSERVER, zorder=5)
-    ax.plot(*centre, 'o', ms=4, color=MUTED)
+    ax.plot(*center, 'o', ms=4, color=MUTED)
     ax.text(*(ret + [-0.05, 0.10]), 'retarded\nposition', color=SOURCE, ha='right', va='center', linespacing=1.1)
     ax.text(*(src + [-0.02, 0.10]), 'source', color=SOURCE, ha='center', va='bottom')
     ax.text(*(obs + 0.13*point(T_OBS + np.pi/4)), 'observer', color=OBSERVER, ha='left', va='center')

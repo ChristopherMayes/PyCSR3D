@@ -1,0 +1,29 @@
+version: 1
+project:
+  id: pycsr3d-doc
+  title: PyCSR3D
+  description: Three-dimensional coherent synchrotron radiation wakes in the steady state.
+  authors:
+    - name: Christopher Mayes
+  github: https://github.com/ChristopherMayes/PyCSR3D
+  settings:
+    output_matplotlib_strings: remove
+  bibliography:
+    - references.bib
+  toc:
+    - file: index.md
+    - file: wakes.md
+    - file: forces.md
+    - file: derivation.md
+    - file: validation.md
+    - title: Notebooks
+      children:
+        - file: ../examples/wake.ipynb
+        - file: ../examples/potentials.ipynb
+    - file: generated/api.md
+    - file: changelog.md
+site:
+  template: book-theme
+  options:
+    logo_text: PyCSR3D
+    style: ./static/custom.css
