@@ -26,7 +26,9 @@ Cai and Ding (Eqs. 14 and 15) have the curvature factor on the magnetic field on
 | Horizontal | (1+χ)(Ex − βBy) | Ex − β(1+χ)By |
 | Vertical | (1+χ)(Ey + βBx) | Ey + β(1+χ)Bx |
 
-Use the components `'Fx_IGF'` and `'Fy_IGF'` of `green_mesh` for the transverse wakes. Up to v0.2.0 there were also `'x'`, `'xhat'` and `'y'`, which reproduced the formulas of Cai and Ding for comparison.
+Use the components `'Fx_IGF'` and `'Fy_IGF'` of `green_mesh` for the transverse wakes, and convolve them with the density.
+
+The components `'x'`, `'xhat'` and `'y'` are potentials of the same forces, in closed form. Convolve them with the z derivative of the density, as for `'s'`. Up to v0.2.0 these three names gave the potentials of Cai and Ding (Eqs. 24, 25 and B7), which are for the force in the right column.
 
 
 Also see:

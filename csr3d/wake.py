@@ -5,7 +5,7 @@ from scipy.optimize import root_scalar
 from scipy import integrate
 
     
-from csr3d.core import psi_s, psi_phi0, Fx_case_B_Chris, Fy_case_B_Chris 
+from csr3d.core import psi_s, psi_phi0, psi_x0, psi_xhat0, psi_y0, Fx_case_B_Chris, Fy_case_B_Chris 
 
 
 def symmetric_vec(n, d):
@@ -105,8 +105,12 @@ def green_mesh(density_shape, deltas, rho=None, gamma=None, offset=(0,0,0), comp
         green = G.reshape(meshes[0].shape)
         
     elif component in ['x', 'xhat', 'y']:
-        raise ValueError(f"Component '{component}' was removed, because the formula it reproduced is incorrect. "
-                         "Use 'Fx_IGF' or 'Fy_IGF', and convolve with the density, not with its z derivative.")
+        # Potentials of the same forces as 'Fx_IGF' and 'Fy_IGF'. Convolve with the z derivative of the density.
+        psi0 = {'x': psi_x0, 'xhat': psi_xhat0, 'y': psi_y0}[component]
+        green = psi0(*meshes, gamma, dx, dy, dz)
+        # The horizontal force points the other way when the bend does
+        if component != 'y':
+            green = rho_sign*green
 
     else:
         raise ValueError(f'Unknown component: {component}')
