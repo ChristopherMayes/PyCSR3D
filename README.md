@@ -19,6 +19,8 @@ The transverse wakes use the full Lorentz force, with the curvature factor on bo
 C.E. Mayes
 https://www.osti.gov/servlets/purl/1869907
 
+`psi_x` and `psi_y` are exact closed-form potentials for them, with radiation and space charge together.
+
 Cai and Ding (Eqs. 14 and 15) have the curvature factor on the magnetic field only:
 
 | | This package | Cai and Ding |
@@ -26,9 +28,29 @@ Cai and Ding (Eqs. 14 and 15) have the curvature factor on the magnetic field on
 | Horizontal | (1+χ)(Ex − βBy) | Ex − β(1+χ)By |
 | Vertical | (1+χ)(Ey + βBx) | Ey + β(1+χ)Bx |
 
-Up to v0.2.0, the transverse wakes came from the integrated Green function components `'Fx_IGF'` and `'Fy_IGF'`. The components `'x'`, `'xhat'` and `'y'` reproduced the formulas of Cai and Ding for comparison, and were not meant for other use.
+## Computing a wake
 
-**Changed in v0.3.0:** `psi_x` and `psi_y` are now exact closed-form potentials for the full Lorentz force, so `'x'` and `'y'` replace `'Fx_IGF'` and `'Fy_IGF'`. Convolve them with the z derivative of the density. To reproduce the formulas of Cai and Ding, use v0.2.0.
+`green_mesh` makes the Green functions, and `fftconvolve3` convolves them with the bunch. There are two kinds:
+
+| Components | Convolve with | Multiply by, for a wake in 1/m² |
+|---|---|---|
+| `'Es_IGF'`, `'Fx_IGF'`, `'Fy_IGF'` | the density | β²/ρ² · dx dy dz |
+| `'s'`, `'x'`, `'y'`, `'xhat'`, `'phi'` | the z derivative of the density | β²/\|ρ\| · dx dy dz |
+
+The integrated Green functions (IGF) are recommended. They need no derivative of the density, and are more accurate on a coarse mesh. The longitudinal wake needs the finest mesh. These are the largest errors in Ws at seven points in a round Gaussian bunch, with σ = 10 µm, ρ = 1 m and γ = 500, compared with exact fields. They are relative to Ws at the centre of the bunch. The mesh covers ±5σ, and `'s'` has the exact derivative of the density.
+
+| Mesh | `'Es_IGF'` | `'s'` |
+|---|---|---|
+| 33 × 33 × 65 | 9% | 47% |
+| 65 × 65 × 129 | 7% | 22% |
+| 129 × 129 × 257 | 3% | 10% |
+
+The error comes from the space charge field, so it is a larger fraction of the wake in a weaker bend. At ρ = 25 m, `'Es_IGF'` is off by up to about 10% of the peak on the 65 × 65 × 129 mesh, and 6% on the 129 × 129 × 257 mesh.
+
+**Changed in v0.3.0:**
+
+- `'Fx_IGF'` and `'Fy_IGF'` use the exact potentials instead of numerical quadrature, so they are faster and more accurate. `'Fx_IGF'` now has the right sign for negative `rho`. `'Es_IGF'` is new.
+- `'x'`, `'xhat'` and `'y'` are the potentials of the full Lorentz force. Up to v0.2.0 they reproduced the formulas of Cai and Ding for comparison, and were not meant for other use. To reproduce those, use v0.2.0.
 
 ## Tests
 

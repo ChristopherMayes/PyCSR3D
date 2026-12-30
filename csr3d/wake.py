@@ -30,16 +30,28 @@ def green_mesh(density_shape, deltas, rho=None, gamma=None, offset=(0,0,0), comp
         relativistic gamma
         
     component : str
-        's'    : longitudinal
-        'x'    : horizontal, for the force (1+x/rho) (Ex - beta*c*By)
-        'y'    : vertical, for the force (1+x/rho) (Ey + beta*c*Bx)
-        'phi'  : potential term phi/rho
+        Integrated Green functions (recommended). Convolve these with the density:
+        
+        'Es_IGF' : longitudinal field Es
+        'Fx_IGF' : horizontal force (1+x/rho) (Ex - beta*c*By)
+        'Fy_IGF' : vertical force (1+x/rho) (Ey + beta*c*Bx)
+        
+        Potentials. Convolve these with the z derivative of the density:
+        
+        's'    : potential of Es
+        'x'    : potential of the horizontal force
+        'y'    : potential of the vertical force
+        'phi'  : potential of phi/rho
         'xhat' : 'x' less 'phi'
         
         All include radiation and space charge.
     
     Returns:
-        Double-sized array for the Green function, to be convolved with the z derivative of the density
+        Double-sized array for the Green function.
+        
+        To get a wake in 1/m^2, multiply the convolution by dx*dy*dz and by
+            beta^2/rho^2    for the integrated Green functions
+            beta^2/abs(rho) for the potentials
 
     
     """
@@ -74,11 +86,26 @@ def green_mesh(density_shape, deltas, rho=None, gamma=None, offset=(0,0,0), comp
     elif component == 's':
         green = psi_s(*meshes, gamma)
         
-    elif component in ('Fx_IGF', 'Fy_IGF'):
-        raise ValueError(f"Component '{component}' was removed. Use '{component[1]}', which gives the same force. "
-                         "Convolve it with the z derivative of the density, not with the density.")
+    elif component == 'Es_IGF':
+        green = IGF_z(psi_s, *meshes, dz, gamma)
+    elif component == 'Fx_IGF':
+        green = rho_sign*IGF_z(psi_x0, *meshes, dz, gamma, dx, dy, dz)
+    elif component == 'Fy_IGF':
+        green = IGF_z(psi_y0, *meshes, dz, gamma, dx, dy, dz)
 
     else:
         raise ValueError(f'Unknown component: {component}')
     
     return green
+
+
+def IGF_z(potential, x, y, z, dz, gamma, *args):
+    """
+    Integrated Green function (IGF): the average of a force over a mesh cell in z.
+    
+    The force is d(potential)/dz / 2, so its integral over the cell is exactly the difference of the
+    potential between the two ends. No quadrature is needed. The integration is in z only, not x and y.
+    
+    All coordinates are scaled, as in csr3d.core. args are passed on to the potential after gamma.
+    """
+    return (potential(x, y, z + dz/2, gamma, *args) - potential(x, y, z - dz/2, gamma, *args))/(2*dz)
