@@ -5,7 +5,7 @@ from scipy.optimize import root_scalar
 from scipy import integrate
 
     
-from csr3d.core import psi_x0, psi_xhat0,  psi_y0, psi_s, psi_phi0, Fx_case_B_Chris, Fy_case_B_Chris 
+from csr3d.core import psi_s, psi_phi0, Fx_case_B_Chris, Fy_case_B_Chris 
 
 
 def symmetric_vec(n, d):
@@ -56,13 +56,7 @@ def green_mesh(density_shape, deltas, rho=None, gamma=None, offset=(0,0,0), comp
 
     
     
-    if component == 'x':
-        green = rho_sign*psi_x0(*meshes, gamma, dx, dy, dz)      
-    elif component == 'xhat':
-        green = rho_sign*psi_xhat0(*meshes, gamma, dx, dy, dz)           
-    elif component == 'y':
-        green = psi_y0(*meshes, gamma, dx, dy, dz)    
-    elif component == 'phi':
+    if component == 'phi':
         green = rho_sign*psi_phi0(*meshes, gamma, dx, dy, dz)            
     elif component == 's':
         green = psi_s(*meshes, gamma)
@@ -110,6 +104,10 @@ def green_mesh(density_shape, deltas, rho=None, gamma=None, offset=(0,0,0), comp
         # reshape
         green = G.reshape(meshes[0].shape)
         
+    elif component in ['x', 'xhat', 'y']:
+        raise ValueError(f"Component '{component}' was removed, because the formula it reproduced is incorrect. "
+                         "Use 'Fx_IGF' or 'Fy_IGF', and convolve with the density, not with its z derivative.")
+
     else:
         raise ValueError(f'Unknown component: {component}')
     

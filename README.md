@@ -10,12 +10,31 @@ Phys. Rev. Accel. Beams 23, 014402 – Published 9 January 2020
 https://journals.aps.org/prab/abstract/10.1103/PhysRevAccelBeams.23.014402
 
 
+## Transverse forces
+
+The transverse wakes use the full Lorentz force, with the curvature factor on both fields, as in:
+
+"Computational approaches to Coherent Synchrotron Radiation in two and three dimensions"
+
+C.E. Mayes
+https://www.osti.gov/servlets/purl/1869907
+
+Cai and Ding (Eqs. 14 and 15) have the curvature factor on the magnetic field only:
+
+| | This package | Cai and Ding |
+|---|---|---|
+| Horizontal | (1+χ)(Ex − βBy) | Ex − β(1+χ)By |
+| Vertical | (1+χ)(Ey + βBx) | Ey + β(1+χ)Bx |
+
+Use the components `'Fx_IGF'` and `'Fy_IGF'` of `green_mesh` for the transverse wakes. Up to v0.2.0 there were also `'x'`, `'xhat'` and `'y'`, which reproduced the formulas of Cai and Ding for comparison.
+
+
 Also see:
 www.github.com/weiyuanlou/PyCSR2D
 
 ![Ws Gaussian](./img/Ws_3d.png)
 
-![Wx Gaussian](./img/Wx_3d.png)
+![Wx Gaussian](./img/Wx_IGF_3d.png)
 
 ![Wy Gaussian](./img/Wy_3d.png)
 
