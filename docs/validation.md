@@ -10,6 +10,8 @@ The derivative of each transverse potential along the bunch must be the force of
 
 The [derivation](derivation.md) has also been repeated using computer algebra. The result is identical to the equations as they are written on that page, and to the functions in `csr3d/core.py`: `psi_s` is Eq. [](#eq-psi-s), `psi_x` is Eq. [](#eq-psi-x) plus the constant $1/\beta$, and `psi_y` is Eq. [](#eq-psi-y). The constant has no effect on the wakefield.
 
+Independently, the potentials have been verified symbolically in Mathematica. Their derivatives along the bunch are identical to the forces from the Liénard-Wiechert fields, for any position and energy. The [Mathematica script](check_potentials.wl) can be downloaded and run in a few seconds.
+
 ## Wakefield of a Gaussian bunch
 
 The test bunch is parameter set A of Mayes [@mayes2021]: a spherically symmetric Gaussian with an rms size of 10 μm, in a bend with a radius of 1 m. The reference method is a direct sum of the Liénard-Wiechert fields, because it uses neither a grid nor a potential, and because every source particle is on its own circle.
