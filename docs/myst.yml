@@ -24,6 +24,7 @@ project:
       children:
         - file: igf.md
         - file: derivation.md
+        - file: field_viewer.md
         - file: validation.md
 site:
   template: book-theme
