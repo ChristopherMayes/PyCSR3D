@@ -55,6 +55,7 @@ Both are notebooks that can be downloaded and run.
 **Explanation**
 - [](igf.md): why these are used, and how accurate they are.
 - [](derivation.md): the derivation of the potentials that the Green functions are made of. This page can also be downloaded as a PDF.
+- [](field_viewer.md): an interactive map of the force and the potentials of one particle.
 - [](validation.md): comparisons with analytic formulas and with other codes.
 
 The [notebooks](https://github.com/ChristopherMayes/PyCSR3D/tree/main/examples) in the repository plot all of the components.
