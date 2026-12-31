@@ -2,17 +2,17 @@
 title: Transverse forces
 ---
 
-The transverse wakefields are the Lorentz force on a particle in the bunch, multiplied by the curvature factor $1 + x$ [@mayes2021]. Here $x$ is the horizontal offset divided by the bending radius. The horizontal and vertical forces are
+The transverse wakefields are the Lorentz force on a particle in the bunch, multiplied by the curvature factor $1 + x$ [@stupakov2022; @pycsr3d]. Here $x$ is the horizontal offset divided by the bending radius. The horizontal and vertical forces are
 
 ```{math}
 :enumerated: false
 
-F_x = (1+x)(E_x - \beta B_y), \qquad F_y = (1+x)(E_y + \beta B_x).
+F_x = (1+x)(E_x - \beta c B_y), \qquad F_y = (1+x)(E_y + \beta c B_x).
 ```
 
 The particles in a bunch have nearly the same energy, and therefore nearly the same speed β. The factors in parentheses are the Lorentz force on a particle with this speed that is moving along the bend.
 
-The curvature factor is due to the use of the position $s$ along the reference orbit as the independent variable. [](#fig-curvature) shows that a particle at a larger radius has a longer path, and takes longer by the factor $1 + x$ to reach the same $s$. The force acts for this additional time, so the change in momentum per unit $s$ is larger by the same factor. The factor also follows from the Hamiltonian for the motion in a bend, as shown by Stupakov [@stupakov2022, Eq. A18].
+The curvature factor is due to the use of the position $s$ along the reference orbit as the independent variable. [](#fig-curvature) shows that a particle at a larger radius has a longer path, and takes longer by the factor $1 + x$ to reach the same $s$. The force acts for this additional time, so the change in momentum per unit $s$ is larger by the same factor. The factor also follows from the Hamiltonian for the motion in a bend, as shown by Stupakov [@stupakov2022, Eqs. A10 and A18].
 
 :::{figure} figures/curvature.svg
 :label: fig-curvature

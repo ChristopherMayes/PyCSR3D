@@ -16,11 +16,11 @@ downloads:
     title: MyST Markdown
 ---
 
-Coherent synchrotron radiation (CSR) is an important and often detrimental effect in particle accelerators. In the steady state, when a bunch has been in a bend for long enough, the force between two particles does not depend on time. For a bunch that is small compared to the bending radius it depends only on their relative position, and the wakefield can be computed by a convolution.
+Coherent synchrotron radiation (CSR) is an important and often detrimental effect in particle accelerators. In the steady state, when a bunch has been in a bend for long enough, the force between two particles depends only on their positions and not on the time. For a bunch that is small compared to the bending radius it depends only on their relative position, and the wakefield can be computed by a convolution.
 
 In 2017 Cai developed a two-dimensional steady-state model without approximations in the retarded angle or the energy [@cai2017], and in 2020 Cai and Ding extended it to three dimensions [@cai2020]. The formulas for the forces are difficult to use numerically because of a strong singularity at the origin. Their solution is to find potential functions and to integrate by parts, so that the density is differentiated instead.
 
-In 2021 Mayes used the Lorentz force with the curvature factor to compute the transverse wakefields [@mayes2021]. At that time a potential was not available for this force, so it was integrated numerically over the grid cells near the origin. This is slow, and limits the accuracy on a coarse grid.
+In 2021 Mayes computed the transverse wakefields from the Lorentz force directly [@mayes2021], with the curvature factor on the complete force [@pycsr3d]. At that time a potential was not available for this force, so it was integrated numerically over the grid cells closest to the source. This is slow, and limits the accuracy on a coarse grid.
 
 Here we derive the potentials for the longitudinal field and for these transverse forces. They are closed forms in terms of incomplete elliptic integrals. They include radiation and space charge, and make no approximation in the energy or in the retarded angle. The derivation starts from the Liénard-Wiechert potentials and requires only two integrals, both of which are elliptic.
 
@@ -34,9 +34,11 @@ Here we derive the potentials for the longitudinal field and for these transvers
 Geometry of a source particle and an observation particle, seen from above for $y = 0$. The solid red dot is the source at the current time, and the open circle is its retarded position. The dashed line is the path of the field that arrives at the observation particle now, during which the source has moved along the arc $\beta\kappa$. All lengths are in units of the bending radius. The figure is drawn to scale for $\beta = 0.6$, because at a realistic energy the source nearly catches up with its own field.
 :::
 
-[](#fig-geometry) shows the geometry. All lengths are in units of the bending radius ρ, and the charge is left out of the formulas. The coordinates $x$, $y$ and $\xi = (z - z')/2\rho$ are the $\chi$, $\zeta$ and $\xi$ of Cai and Ding.
+[](#fig-geometry) shows the geometry. The axes $x$, $y$ and $s$ are right-handed, with $x$ away from the center of the bend and $s$ along the motion. The coordinates $x$, $y$ and $\xi = (z - z')/2\rho$ are the $\chi$, $\zeta$ and $\xi$ of Cai and Ding, where $z$ and $z'$ are the positions of the observation particle and of the source along the bunch.
 
-The source particle moves on the unit circle with speed β. The observation particle is at radius $q \equiv 1 + x$ and height $y$, and is ahead of the source by the angle $2\xi$. The field that it sees was emitted when the source was at its retarded position, which is behind the observation particle by the angle $2\alpha$. The distance between these two points is
+We use SI units. The coordinates $x$ and $y$ are in units of the bending radius ρ, as are all other lengths in the formulas unless ρ appears explicitly.
+
+The source particle moves on the unit circle with speed $\beta c$, and $\gamma = 1/\sqrt{1 - \beta^2}$. The observation particle is at radius $q \equiv 1 + x$ and height $y$, and is ahead of the source by the angle $2\xi$. The field that it sees was emitted when the source was at its retarded position, which is behind the observation particle by the angle $2\alpha$. The distance between these two points is
 
 ```{math}
 :enumerated: false
@@ -52,7 +54,7 @@ While the field travels this distance, the source moves along the arc $\beta\kap
 \xi = \alpha - \frac{\beta\kappa}{2}, \qquad D = \kappa - \beta q \sin 2\alpha, \qquad d\xi = \frac{D}{\kappa}\, d\alpha \quad \text{at fixed } x, y,
 ```
 
-in which $D$ is the factor that appears in the denominator of the Liénard-Wiechert potentials.
+in which $D$ is the factor that appears in the denominator of the Liénard-Wiechert potentials. Because $D$ is positive, ξ increases with α, and therefore each ξ has only one retarded angle.
 
 ## The potentials
 
@@ -62,11 +64,13 @@ We define the potentials $\psi_s$, $\psi_x$ and $\psi_y$ by
 :enumerated: false
 
 \begin{aligned}
-E_s &= \frac{\beta^2}{2}\frac{\partial\psi_s}{\partial\xi}, \\[4pt]
-(1+x)(E_x - \beta B_y) &= \frac{\beta^2}{2}\frac{\partial\psi_x}{\partial\xi}, \\[4pt]
-(1+x)(E_y + \beta B_x) &= \frac{\beta^2}{2}\frac{\partial\psi_y}{\partial\xi}.
+E_s &= \frac{e}{4\pi\epsilon_0\rho^2}\,\frac{\beta^2}{2}\frac{\partial\psi_s}{\partial\xi}, \\[4pt]
+(1+x)(E_x - \beta c B_y) &= \frac{e}{4\pi\epsilon_0\rho^2}\,\frac{\beta^2}{2}\frac{\partial\psi_x}{\partial\xi}, \\[4pt]
+(1+x)(E_y + \beta c B_x) &= \frac{e}{4\pi\epsilon_0\rho^2}\,\frac{\beta^2}{2}\frac{\partial\psi_y}{\partial\xi},
 \end{aligned}
 ```
+
+where $e$ is the charge of the source. The potentials are dimensionless. The factor $1 + x$ is the curvature factor. The position $s$ of a particle with speed $\beta c$ advances at the rate $\beta c/(1+x)$, so the change of its momentum per unit $s$ is larger than the force by this factor. This is shown by Stupakov in his Eqs. A10 and A18 [@stupakov2022]. The factor changes the force only by the order of $x$. What is important is that it multiplies the electric and the magnetic term equally, because the two nearly cancel. The same factor applies to the longitudinal field. It is left out of $\psi_s$ here, and can be restored by multiplying $\psi_s$ by $1 + x$.
 
 It is useful to define
 
@@ -87,7 +91,7 @@ $$
 \psi_s = -\frac{1 - \beta^2 q \cos 2\alpha}{\beta^2 q D}
 $$ (eq-psi-s)
 
-This is the potential of Cai and Ding for the longitudinal field, and it contains no integral.
+This is the sum of the radiation and space charge potentials of Cai and Ding for the longitudinal field, their Eqs. 23 and B7. It contains no integral.
 
 ### Horizontal potential
 
@@ -104,28 +108,28 @@ $$
 \psi_y = y \left[ \frac{F}{r} + \frac{g}{\beta^2 r d}\,E + \frac{2 q g \sin 2\alpha}{\beta^2 r^2 d\, \kappa} - \frac{q\,(1 - \beta^2 \cos 2\alpha)}{\beta \kappa D} \right]
 $$ (eq-psi-y)
 
-These are exact for any energy. A constant can be added to each potential, with no effect on the force or on the wakefield.
+These are exact for any energy, and hold for $r > 0$. A function of $x$ and $y$ can be added to each potential, with no effect on the force or on the wakefield.
 
 :::{figure} figures/potentials.svg
 :label: fig-potentials
 :alt: Three panels with psi_s, psi_x and psi_y against xi on a scale that is logarithmic on both sides of zero. All three change fastest close to the source. Ahead of the source psi_s rises slowly from about minus 400 to 0.
 :width: 90%
 
-Potentials of the longitudinal field (top), the horizontal force (middle) and the vertical force (bottom) along the bunch, for $x = y = 10^{-5}$ and $\gamma = 500$. For a bending radius of 1 m this is an offset of 10 μm in each plane. The horizontal scale is logarithmic on both sides of the source. The rapid change near $|\xi| \approx r/2\gamma$ is mostly due to space charge, and the long tail of $\psi_s$ ahead of the source is due to radiation.
+Potentials of the longitudinal field (top), the horizontal force (middle) and the vertical force (bottom) along the bunch, for $x = y = 10^{-5}$ and $\gamma = 500$. For a bending radius of 1 m this is an offset of 10 μm in each plane. The horizontal scale is logarithmic on both sides of the source. The rapid change near $\xi \approx -1.5 \times 10^{-8}$ is where the observation particle is close to the tangent to the orbit at the retarded position of the source, and is therefore inside the cone of its radiation. The long tail of $\psi_s$ ahead of the source is also due to radiation.
 :::
 
-[](#fig-potentials) shows the potentials for a point close to the orbit. Interestingly, the horizontal force at a small distance behind the source is about three times the force at the same distance ahead of it. This is because the first term of Eq. [](#eq-psi-x) grows as the logarithm of the retarded angle α, and α is proportional to ξ behind the source but only to $\xi^{1/3}$ ahead of it.
+[](#fig-potentials) shows the potentials for a point close to the orbit. Interestingly, the horizontal force at a small distance behind the source is about three times the force at the same distance ahead of it. This is because, at distances larger than $r$, the first term of Eq. [](#eq-psi-x) varies as $-\ln|\xi|$ behind the source and as $\tfrac{1}{3}\ln\xi$ ahead of it, where the retarded angle is $\alpha \approx (6\xi)^{1/3}$. In this example the ratio is within 1% of three for $10^{-6} < |\xi| < 10^{-3}$. The same factor of three appears in the analytic formula of Stupakov, his Eq. 42 [@stupakov2022].
 
 ## Derivation
 
 ### Fields of the source
 
-The Liénard-Wiechert potentials of the source are $\phi = 1/D$ and $\mathbf{A} = \boldsymbol{\beta}_\text{ret}\,\phi$, where $\boldsymbol{\beta}_\text{ret}$ is its velocity at the retarded position. The components along the axes of the observation particle are
+In this section the fields $E$ and $cB$ are in units of $e/4\pi\epsilon_0\rho^2$, the potentials $\phi$ and $cA$ are in units of $e/4\pi\epsilon_0\rho$, and the time is in units of $\rho/c$. The Liénard-Wiechert potentials of the source are then $\phi = 1/D$ and $c\mathbf{A} = \boldsymbol{\beta}_\text{ret}\,\phi$, where $\boldsymbol{\beta}_\text{ret}$ is its velocity at the retarded position. The components along the axes of the observation particle are
 
 ```{math}
 :enumerated: false
 
-\phi = \frac{1}{D}, \qquad A_x = \frac{\beta \sin 2\alpha}{D}, \qquad A_s = \frac{\beta \cos 2\alpha}{D}, \qquad A_y = 0.
+\phi = \frac{1}{D}, \qquad cA_x = \frac{\beta \sin 2\alpha}{D}, \qquad cA_s = \frac{\beta \cos 2\alpha}{D}, \qquad cA_y = 0.
 ```
 
 In the steady state these are functions of the angle θ of the observation particle and of the time only through $\theta - \beta t = 2\xi$. The derivatives are therefore related by
@@ -140,14 +144,14 @@ This is the step that makes the rest possible, because every derivative with res
 
 ### Forces
 
-The observation particle moves with velocity β along $s$. Using $\mathbf{E} = -\nabla\phi - \partial_t\mathbf{A}$ and $\mathbf{B} = \nabla\times\mathbf{A}$ in cylindrical coordinates, the transverse forces are
+The observation particle moves with speed $\beta c$ along $s$. Using $\mathbf{E} = -\nabla\phi - \partial_t (c\mathbf{A})$ and $c\mathbf{B} = \nabla\times (c\mathbf{A})$ in cylindrical coordinates, the transverse forces are
 
 ```{math}
 :enumerated: false
 
 \begin{aligned}
-E_x - \beta B_y &= -\frac{\partial\phi}{\partial x} + \frac{\beta}{q}\frac{\partial (q A_s)}{\partial x} + \beta\left(1 - \frac{1}{q}\right)\frac{\partial A_x}{\partial\theta}, \\[4pt]
-E_y + \beta B_x &= -\frac{\partial}{\partial y}\left(\phi - \beta A_s\right).
+E_x - \beta c B_y &= -\frac{\partial\phi}{\partial x} + \frac{\beta}{q}\frac{\partial (q\,cA_s)}{\partial x} + \beta\left(1 - \frac{1}{q}\right)\frac{\partial (cA_x)}{\partial\theta}, \\[4pt]
+E_y + \beta c B_x &= -\frac{\partial}{\partial y}\left(\phi - \beta cA_s\right).
 \end{aligned}
 ```
 
@@ -156,15 +160,15 @@ Multiplying by the curvature factor $q$ gives
 ```{math}
 :enumerated: false
 
-F_x \equiv q\,(E_x - \beta B_y) = -\frac{\partial}{\partial x}\Big[q\,(\phi - \beta A_s)\Big] + \phi + \frac{\beta x}{2}\frac{\partial A_x}{\partial\xi},
+F_x \equiv q\,(E_x - \beta c B_y) = -\frac{\partial}{\partial x}\Big[q\,(\phi - \beta cA_s)\Big] + \phi + \frac{\beta x}{2}\frac{\partial (cA_x)}{\partial\xi},
 ```
 
 ```{math}
 :enumerated: false
 
-F_y \equiv q\,(E_y + \beta B_x) = -\frac{\partial}{\partial y}\Big[q\,(\phi - \beta A_s)\Big],
+F_y \equiv q\,(E_y + \beta c B_x) = -\frac{\partial}{\partial y}\Big[q\,(\phi - \beta cA_s)\Big],
 \qquad
-E_s = -\frac{1}{2q}\frac{\partial}{\partial\xi}\Big(\phi - \beta q A_s\Big).
+E_s = -\frac{1}{2q}\frac{\partial}{\partial\xi}\Big(\phi - \beta q\,cA_s\Big).
 ```
 
 where the derivatives with respect to $x$ and $y$ are taken at fixed ξ. The longitudinal field and the vertical force are each a derivative of a single function. The horizontal force has two additional terms. The first is the potential $\phi$ itself, and the second vanishes on the orbit.
@@ -183,7 +187,7 @@ U \equiv \int \phi\, d\xi = \int \frac{d\alpha}{\kappa} = \frac{F(\alpha|m)}{r},
 :enumerated: false
 
 \begin{aligned}
-V \equiv \int q\,(\phi - \beta A_s)\, d\xi &= \int \frac{q\,(1 - \beta^2\cos 2\alpha)}{\kappa}\, d\alpha \\[4pt]
+V \equiv \int q\,(\phi - \beta cA_s)\, d\xi &= \int \frac{q\,(1 - \beta^2\cos 2\alpha)}{\kappa}\, d\alpha \\[4pt]
 &= \left(q - \frac{\beta^2 a}{2}\right)\frac{F(\alpha|m)}{r} + \frac{\beta^2}{2}\, r\, E(\alpha|m).
 \end{aligned}
 ```
@@ -193,7 +197,7 @@ The last step uses $\kappa = r\sqrt{1 - m\sin^2\alpha}$ and $\cos 2\alpha = (a -
 The longitudinal potential does not need an integral:
 
 $$
-\psi_s = -\frac{\phi - \beta q A_s}{\beta^2 q}
+\psi_s = -\frac{\phi - \beta q\,cA_s}{\beta^2 q}
 $$ (eq-psi-s-from-phi)
 
 The vertical potential is a derivative of $V$:
@@ -212,23 +216,33 @@ Equation [](#eq-psi-s-from-phi) is Eq. [](#eq-psi-s). Carrying out the derivativ
 
 Note that the fields are never separated into a velocity and an acceleration part. The closed forms are therefore for radiation and space charge together.
 
-The term $\phi$ in the horizontal force has the potential $\psi_\phi = 2U/\beta^2$. When the total energy is a dynamical variable this term is left out of the force, and the potential is $\hat\psi_x = \psi_x - \psi_\phi$.
+The term $\phi$ in the horizontal force has the potential $\psi_\phi = 2U/\beta^2$. The force without this term, $F_x - \phi$, is the effective force of Cai and Ding, and the renormalized force of Stupakov in his Eq. A20 [@stupakov2022]. It is the force to use when the total energy is the dynamical variable, and its potential is $\hat\psi_x = \psi_x - \psi_\phi$.
 
-The integral $V$ has a simple meaning. In the Hamiltonian for the motion in a bend, Eq. A8 of Stupakov [@stupakov2022], the self-field enters as $q\,(\phi - \beta A_s)$. This is the integrand of $V$.
+The integral $V$ has a simple meaning. In the Hamiltonian for the motion in a bend, Eq. A8 of Stupakov [@stupakov2022], the potentials $\phi$ and $A_s$ enter only in the combination $q\,(\phi - \beta cA_s)$ in these units. This is the integrand of $V$.
 
 ## Use as a Green function
 
-In a discrete convolution the force is integrated over each grid cell. The integral over a cell along the bunch is exactly the difference of the potential between its two ends, so the integrated Green function requires no numerical integration. This is described in [](#sec-igf).
+The wakefield of a bunch is the convolution of the force of a point charge with the charge density. Integrating by parts along the bunch gives
+
+$$
+W(x, y, z) = \frac{Q \beta^2}{4\pi\epsilon_0 \rho} \iiint \psi\left(\frac{x - x'}{\rho}, \frac{y - y'}{\rho}, \frac{z - z'}{2\rho}\right) \frac{\partial\lambda}{\partial z'}\, dx'\, dy'\, dz',
+$$ (eq-wake)
+
+where $Q$ is the charge of the bunch, $\lambda(x', y', z')$ is its density normalized to one, and ψ is one of the three potentials. Here the positions are lengths, and $W$ is the corresponding field or force per unit charge in V/m. The force on a particle is $eW$, and $eQ/4\pi\epsilon_0 = N r_c m c^2$ for a bunch of $N$ particles, which is the form used by Mayes [@mayes2021]. Equation [](#eq-wake) assumes that the bunch is small compared to the bending radius, because it treats every source particle as if it were on the same circle.
+
+In a discrete convolution the force is integrated over each grid cell instead. The integral over a cell along the bunch is exactly the difference of the potential between its two ends, so this integrated Green function requires no numerical integration along the bunch. This is described in [](#sec-igf).
+
+Two points require care. The first is that the transverse potentials grow as $1/r$ close to the line $x = y = 0$, due to the space charge force. This term is odd in $x$ and $y$, and is therefore integrable. On a grid we take the value on this line to be the average of the potential at $x = \pm\Delta x/2$, where $\Delta x$ is the grid spacing. The second is that the retarded angle α must be found from ξ. For this we use the solution of Cai and Ding, which expands the condition to fourth order in α [@cai2020]. The potentials themselves are exact in α.
 
 :::{figure} figures/wakefield.svg
 :label: fig-wakefield
 :alt: Two panels over the position along the bunch. In the upper panel the wakefield is a peak near the center of the bunch that falls off more slowly toward the tail, and the four results lie on top of each other. In the lower panel their differences are all smaller than 0.2 percent of the peak.
 :width: 90%
 
-Horizontal wakefield along a Gaussian bunch at $x = y = 0$ (top), and its difference from the analytic formula of Stupakov in percent of the peak (bottom). The bunch is spherically symmetric with an rms size of $\sigma$ = 10 μm, the bending radius is 1 m, and γ = 500. The solid line is the convolution of the charge density with the integrated Green function of $\psi_x$, on a grid of 65 × 65 × 129 points that covers $\pm 5\sigma$ in each dimension. The dashed line is Eq. 42 of Stupakov, the circles are a direct sum of the Liénard-Wiechert fields, and the diamonds are every fifth point from the particle code LW3D. The difference of the solid line is due to the finite size of the grid cells.
+Horizontal wakefield along a Gaussian bunch at $x = y = 0$ (top), and its difference from the analytic formula of Stupakov in percent of the peak (bottom). The bunch is spherically symmetric with an rms size of $\sigma$ = 10 μm, the bending radius is 1 m, and γ = 500. The solid line is the convolution of the charge density with the integrated Green function of $\psi_x$, on a grid of 65 × 65 × 129 points that covers $\pm 5\sigma$ in each dimension. The dashed line is the formula of Stupakov for $\gamma = \infty$, his Eqs. 42 and 43, the circles are a direct sum of the Liénard-Wiechert fields, and the diamonds are every fifth point from the particle code LW3D. The difference of the solid line is due to the finite size of the grid cells.
 :::
 
-[](#fig-wakefield) shows the horizontal wakefield of a Gaussian bunch computed in this way. It agrees with the analytic formula of Stupakov [@stupakov2022] to within 0.2% of the peak. The formula agrees with a direct sum of the Liénard-Wiechert fields to within 0.02%, and with the particle code LW3D to within 0.4%. These comparisons use none of the formulas derived here, and are described in [](validation.md).
+[](#fig-wakefield) shows the horizontal wakefield of a Gaussian bunch computed in this way. It agrees with the analytic formula of Stupakov, his Eqs. 42 and 43 [@stupakov2022], to within 0.2% of the peak. The formula agrees with a direct sum of the Liénard-Wiechert fields to within 0.02%, and with the particle code LW3D to within 0.4%. These comparisons use none of the formulas derived here, and are described in [](validation.md).
 
 ## Summary
 
@@ -270,20 +284,10 @@ The derivative $\partial V/\partial x$ at fixed ξ is then the derivative at fix
 with $1 - m = d/r^2$. The terms with $F$ and $E$ in Eqs. [](#eq-psi-x) and [](#eq-psi-y) come from the derivatives at fixed α. The term with $1/\kappa$ comes from $\partial F/\partial m$, and the term with $1/\kappa D$ comes from the derivative of α.
 
 (sec-cai-ding)=
-## Appendix: Relation to the potentials of Cai and Ding
+## Appendix: Transverse forces of Cai and Ding
 
-The longitudinal potential is the same as that of Cai and Ding [@cai2020]. Their transverse potentials, Eqs. 24 and 25, are for the forces $E_x - \beta q B_y$ and $E_y + \beta q B_x$, in which the curvature factor multiplies the magnetic term only. These forces are incorrect for the wakefield of a bunch, because they apply to an observation particle that has the same angular velocity as the source, and the particles in a bunch have the same speed instead. The transverse potentials of Cai and Ding should therefore not be used to compute a wakefield. The correct forces are described in [](forces.md).
+Cai and Ding obtain the transverse forces from the equations of motion, their Eqs. 14 and 15, with the approximation $\beta_s \approx \beta$ [@cai2020]. This gives their Eqs. 17 and 19, which with space charge are the forces $E_x - \beta q c B_y$ and $E_y + \beta q c B_x$. The curvature factor $q$ then multiplies the magnetic term only. These forces, and the potentials derived from them in their Eqs. 24, 25 and B7, are incorrect for the wakefield of a bunch.
 
-The same derivation gives the potentials of these forces by using
+The equations of motion have the same form as Eq. A18 of Stupakov [@stupakov2022], in which $\beta_s c$ is the rate at which $s$ advances. For a particle with speed $\beta c$ this gives $\beta_s = \beta/q$ and not β. With this value the same equations give the forces $q\,(E_x - \beta c B_y)$ and $q\,(E_y + \beta c B_x)$ that are used here.
 
-```{math}
-:enumerated: false
-
-\begin{aligned}
-W &\equiv \int (\phi - \beta q A_s)\, d\xi = V - x\,U, \\[4pt]
-\Psi_x &= -\frac{2}{\beta^2}\frac{\partial W}{\partial x}, \\[4pt]
-\Psi_y &= -\frac{2}{\beta^2}\frac{\partial W}{\partial y}
-\end{aligned}
-```
-
-in place of Eqs. [](#eq-psi-y-from-v) and [](#eq-psi-x-from-v).
+The two sets of forces differ by $x E_x$ and $x E_y$. This is not small, because the electric and the magnetic term nearly cancel. For a round Gaussian bunch the effective horizontal force $F_x - \phi$ at the center is $-2.0\,\lambda_z/4\pi\epsilon_0\rho$ per unit charge with the forces used here, where $\lambda_z$ is the charge per unit length. This is the value in Eq. 4 of Stupakov. With the forces of Cai and Ding it is $-3.0\,\lambda_z/4\pi\epsilon_0\rho$, which is the factor $\Lambda = 3$ that they report for a round bunch. Both values were computed for the bunch of [](#fig-wakefield), with γ = 500 and γ = 2000.

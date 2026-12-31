@@ -229,7 +229,7 @@ def psi_s(x, y, z, gamma):
 # where x, y, z are the scaled chi, zeta, xi of Ref[1]. The forces are the ones used in
 # C.E. Mayes, https://www.osti.gov/servlets/purl/1869907
 #
-# Ref[1] has the curvature factor (1+x) on the magnetic field only (Eqs. 14 and 15), so its psi_x and psi_y
+# Ref[1] has the curvature factor (1+x) on the magnetic field only (Eqs. 17 and 19), so its psi_x and psi_y
 # (Eqs. 24, 25 and B7) are different functions. Up to v0.2.0, psi_x, psi_xhat and psi_y reproduced those.
 #
 # The closed forms hold only for the radiation and space charge fields together.

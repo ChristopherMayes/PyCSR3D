@@ -14,9 +14,9 @@ The [derivation](derivation.md) has also been repeated using computer algebra. T
 
 The test bunch is parameter set A of Mayes [@mayes2021]: a spherically symmetric Gaussian with an rms size of 10 μm, in a bend with a radius of 1 m. The reference method is a direct sum of the Liénard-Wiechert fields, because it uses neither a grid nor a potential, and because every source particle is on its own circle.
 
-[](#tab-stupakov) compares the horizontal force with this reference and with the analytic formula of Stupakov [@stupakov2022, Eq. 42]. The analytic formula agrees with the direct sum to about one part in $10^4$. The IGF agrees to within 0.1% at $z = 0$, and to about 0.2% elsewhere due to the finite size of the grid cells.
+[](#tab-stupakov) compares the horizontal force with this reference and with the analytic formula of Stupakov [@stupakov2022, Eqs. 42 and 43]. The analytic formula agrees with the direct sum to about one part in $10^4$. The IGF agrees to within 0.1% at $z = 0$, and to about 0.2% elsewhere due to the finite size of the grid cells.
 
-:::{table} Horizontal force in units of $Q/\rho\sigma_z$ at six points in the plane $y = 0$, for the test bunch with γ = 2000. The formula of Stupakov is for γ = ∞, so the space charge force of a straight beam has been added to it. The last column is computed on a grid of 65 × 65 × 129 points that covers ±5σ in each dimension.
+:::{table} Horizontal force per unit charge in units of $Q/4\pi\epsilon_0\rho\sigma_z$ at six points in the plane $y = 0$, for the test bunch with γ = 2000. The formula of Stupakov is for γ = ∞, so the space charge force of a straight beam has been added to it. The last column is computed on a grid of 65 × 65 × 129 points that covers ±5σ in each dimension.
 :label: tab-stupakov
 
 | x/σ | z/σ | Stupakov | Direct sum | `'Fx_IGF'` |
@@ -24,9 +24,9 @@ The test bunch is parameter set A of Mayes [@mayes2021]: a spherically symmetric
 | 0 | 0 | 2.9478 | 2.9480 | 2.9457 |
 | 1.25 | 0 | 2.6965 | 2.6967 | 2.6954 |
 | −1.25 | 0 | 2.6792 | 2.6796 | 2.6783 |
-| 0 | 0.94 | 1.8399 | 1.8402 | 1.8426 |
-| 0 | −0.94 | 2.3103 | 2.3102 | 2.3051 |
-| 1.25 | 0.94 | 1.6779 | 1.6784 | 1.6805 |
+| 0 | 0.9375 | 1.8399 | 1.8402 | 1.8426 |
+| 0 | −0.9375 | 2.3103 | 2.3102 | 2.3051 |
+| 1.25 | 0.9375 | 1.6779 | 1.6784 | 1.6805 |
 :::
 
 

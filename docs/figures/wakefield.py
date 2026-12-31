@@ -42,7 +42,7 @@ def main():
                          'font.size': 11, 'axes.edgecolor': AXIS, 'text.color': INK, 'axes.labelcolor': INK,
                          'xtick.color': INK, 'ytick.color': INK})
 
-    # Everything is in units of Q/(rho sigma), against z/sigma
+    # Everything is in units of Q/(4 pi epsilon_0 rho sigma), against z/sigma
     W, (_, _, z_igf) = wake('Fx_IGF')
     igf = W[32, 32, :]*SIGMA
     z_formula = np.linspace(-5, 5, 201)
@@ -61,7 +61,7 @@ def main():
     top.plot(z_igf, igf, label='integrated Green function', **SOLID)
     top.plot(z_direct, direct, label='direct sum', **CIRCLES)
     top.plot(z_lw3d, lw3d, label='LW3D', **DIAMONDS)
-    top.set_ylabel(r'$W_x$  $(Q/\rho\sigma)$')
+    top.set_ylabel(r'$W_x$  $(Q/4\pi\epsilon_0\rho\sigma)$')
     top.set_ylim(-0.05, 3.3)
     top.legend(frameon=False, loc='upper right', fontsize=10, handlelength=2.4, borderaxespad=0.2)
     top.text(0.0, 1.03, 'tail of the bunch', transform=top.transAxes, ha='left', va='bottom')

@@ -54,6 +54,7 @@
 // Typst reads the article number 014401 as 14401. Those of Physical Review have six digits.
 #show bibliography: it => {
   show regex("\\b\\d{5} \\("): m => "0" + m.text
+  show "Pycsr3d Version": "PyCSR3D version"   // the style changes the case of a title
   it
 }
 #bibliography("[-doc.bibtex-]", title: "References", style: "american-physics-society")
