@@ -12,7 +12,8 @@ dependencies:
   - matplotlib-base
   - h5py
   - mpmath
-  # For the tests
+  # For development
+  - pre-commit
   - pytest
   - sympy
   # This package, and PyCSR2D for the comparisons in the notebooks

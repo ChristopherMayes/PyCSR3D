@@ -19,7 +19,7 @@ dependencies = ["numba", "numpy", "scipy"]
 dynamic = ["version"]
 
 [project.optional-dependencies]
-dev = ["mpmath", "pytest", "sympy"]
+dev = ["mpmath", "pre-commit", "pytest", "sympy"]
 examples = ["jupyterlab", "matplotlib"]
 
 [project.urls]
