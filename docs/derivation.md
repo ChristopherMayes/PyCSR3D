@@ -1,6 +1,19 @@
 ---
 title: Exact potentials for the 3D steady-state CSR wakefield
 short_title: Exact potentials
+# In the PDF, MyST drops the LaTeX environment `gathered` without a warning. Use `aligned`.
+exports:
+  - id: pdf
+    format: typst
+    template: ./pdf
+    output: exports/exact-potentials.pdf
+    site: https://christophermayes.github.io/PyCSR3D
+    repository: https://github.com/ChristopherMayes/PyCSR3D
+downloads:
+  - id: pdf
+    title: PDF
+  - file: derivation.md
+    title: MyST Markdown
 ---
 
 Coherent synchrotron radiation (CSR) is an important and often detrimental effect in particle accelerators. In the steady state, when a bunch has been in a bend for long enough, the force between two particles does not depend on time. For a bunch that is small compared to the bending radius it depends only on their relative position, and the wakefield can be computed by a convolution.
@@ -60,10 +73,10 @@ It is useful to define
 ```{math}
 :enumerated: false
 
-\begin{gathered}
-r^2 = x^2 + y^2, \qquad m = -\frac{4q}{r^2}, \qquad d = r^2 + 4q, \\
-u_\pm = q^2 - 1 \pm y^2, \qquad g = 2q - \beta^2 a,
-\end{gathered}
+\begin{aligned}
+r^2 &= x^2 + y^2, \qquad m = -\frac{4q}{r^2}, \qquad d = r^2 + 4q, \\
+u_\pm &= q^2 - 1 \pm y^2, \qquad g = 2q - \beta^2 a,
+\end{aligned}
 ```
 
 and to write $F \equiv F(\alpha|m)$ and $E \equiv E(\alpha|m)$ for the incomplete elliptic integrals of the first and second kind.
@@ -91,7 +104,7 @@ $$
 \psi_y = y \left[ \frac{F}{r} + \frac{g}{\beta^2 r d}\,E + \frac{2 q g \sin 2\alpha}{\beta^2 r^2 d\, \kappa} - \frac{q\,(1 - \beta^2 \cos 2\alpha)}{\beta \kappa D} \right]
 $$ (eq-psi-y)
 
-These are exact for any energy. The functions `psi_s` and `psi_y` in `csr3d/core.py` are Eqs. [](#eq-psi-s) and [](#eq-psi-y), and `psi_x` is Eq. [](#eq-psi-x) plus the constant $1/\beta$. Such a constant has no effect on the force or on the wakefield.
+These are exact for any energy. A constant can be added to each potential, with no effect on the force or on the wakefield.
 
 :::{figure} figures/potentials.svg
 :label: fig-potentials
@@ -199,9 +212,9 @@ Equation [](#eq-psi-s-from-phi) is Eq. [](#eq-psi-s). Carrying out the derivativ
 
 Note that the fields are never separated into a velocity and an acceleration part. The closed forms are therefore for radiation and space charge together.
 
-The package also provides $\psi_\phi = 2U/\beta^2$, the potential of the term $\phi$, and $\hat\psi_x = \psi_x - \psi_\phi$. The latter is the horizontal force without the term $\phi$, for use when the total energy is a dynamical variable.
+The term $\phi$ in the horizontal force has the potential $\psi_\phi = 2U/\beta^2$. When the total energy is a dynamical variable this term is left out of the force, and the potential is $\hat\psi_x = \psi_x - \psi_\phi$.
 
-The integral $V$ has a simple meaning. In the Hamiltonian for the motion in a bend, the self-field enters as $q\,(\phi - \beta A_s)$ [@stupakov2022, Eq. A8]. This is the integrand of $V$.
+The integral $V$ has a simple meaning. In the Hamiltonian for the motion in a bend, Eq. A8 of Stupakov [@stupakov2022], the self-field enters as $q\,(\phi - \beta A_s)$. This is the integrand of $V$.
 
 ## Use as a Green function
 
@@ -209,7 +222,7 @@ In a discrete convolution the force is integrated over each grid cell. The integ
 
 ## Summary
 
-We have derived closed forms for the potentials of the longitudinal field and the two transverse forces of a point charge moving on a circle. They follow from two elliptic integrals and are exact in the energy and in the retarded angle. Computer algebra confirms that they are identical to the functions in the package, as described in [](validation.md).
+We have derived closed forms for the potentials of the longitudinal field and the two transverse forces of a point charge moving on a circle. They follow from two elliptic integrals and are exact in the energy and in the retarded angle. They have been verified using computer algebra and against the exact fields of a point charge, as described in [](validation.md).
 
 The potentials are for the steady state only. They do not describe the entrance to and exit from a bend, or the shielding by a vacuum chamber.
 

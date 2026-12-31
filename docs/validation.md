@@ -8,7 +8,7 @@ Here we compare PyCSR3D with results that do not use its formulas. The potential
 
 The derivative of each transverse potential along the bunch must be the force of a point charge. In extended precision, the two agree to at least 15 digits at random points. The functions in the package use double precision and an approximate solution for the retarded angle, which limits their accuracy. Their differences agree with the integral of the exact force to within 0.2% at typical positions in a bunch, for γ = 500 and γ = 5000.
 
-The [derivation](derivation.md) has also been repeated using computer algebra. The result is identical to the functions in the package, and to the equations as they are written on that page.
+The [derivation](derivation.md) has also been repeated using computer algebra. The result is identical to the equations as they are written on that page, and to the functions in `csr3d/core.py`: `psi_s` is Eq. [](#eq-psi-s), `psi_x` is Eq. [](#eq-psi-x) plus the constant $1/\beta$, and `psi_y` is Eq. [](#eq-psi-y). The constant has no effect on the wakefield.
 
 ## Wakefield of a Gaussian bunch
 

@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0  # the PDF shows the commit that last changed it
 
       - uses: actions/setup-python@v7
         with:
@@ -32,6 +34,11 @@ jobs:
       - name: Install mystmd
         run: npm install -g mystmd
 
+      # Makes the PDF. Typst 0.15 removed a symbol that mystmd 1.15 writes.
+      - uses: typst-community/setup-typst@v5
+        with:
+          typst-version: "0.14.2"
+
       - name: The Python reference is current
         run: |
           python docs/generate_api.py
@@ -43,7 +50,11 @@ jobs:
         working-directory: docs
         env:
           BASE_URL: /${{ github.event.repository.name }}
-        run: myst build --html --strict
+        run: |
+          pdf/stamp.sh
+          myst build --typst --strict
+          test -f exports/exact-potentials.pdf  # myst does not fail if Typst does
+          myst build --html --strict
 
       - name: Package the site for Pages
         if: github.event_name != 'pull_request'

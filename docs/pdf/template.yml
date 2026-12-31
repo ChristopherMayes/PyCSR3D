@@ -1,0 +1,20 @@
+jtex: v1
+kind: typst
+title: PyCSR3D page
+description: A documentation page as an article.
+template: template.typ
+license: Apache-2.0
+doc:
+  - id: title
+    required: true
+  - id: authors
+options:
+  - id: site
+    type: string
+    description: The address of the documentation, for links to its other pages.
+  - id: repository
+    type: string
+    description: The address of the repository, for the link to the commit.
+files:
+  - template.typ
+  - version.typ
