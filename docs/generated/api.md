@@ -81,6 +81,126 @@ potential between the two ends. No quadrature is needed. The integration is in z
 All coordinates are scaled, as in csr3d.core. args are passed on to the potential after gamma.
 ```
 
+## Sum over particles
+
+Module `csr3d.particles`.
+
+(api-particle-wake)=
+### `particle_wake`
+
+```python
+particle_wake(particles, points, gamma, rho, weights=None, backend=None)
+```
+
+```text
+Longitudinal field and transverse forces of a bunch in a bend, as a direct sum over its particles.
+
+All particles move along the bend with the design energy, and so does the particle that the force is on. The
+result includes radiation and space charge, and is in the steady state. For particles with other momenta use
+particle_force.
+
+Parameters
+----------
+particles : sequence of arrays
+    (x, y, z) in m, with z along the bend and positive toward the head of the bunch
+
+points : sequence of arrays
+    (x, y, z) of the points to calculate the forces at, in m. They are broadcast together.
+
+gamma : float
+    relativistic gamma of the design energy
+
+rho : float
+    bending radius in m. Negative for a bend in the opposite direction.
+
+weights : array
+    Relative charge of each particle. Default: all equal
+
+backend : str
+    As for particle_fields
+
+Returns
+-------
+Ws, Wx, Wy : arrays in the shape of the points
+    Es, Ex - beta*c*By and Ey + beta*c*Bx in 1/m^2, for a bunch of unit charge.
+    Multiply by Q/(4 pi epsilon_0) for V/m. These are the forces themselves. Those of green_mesh include
+    the curvature factor 1 + x/rho, which is very close to 1.
+```
+
+(api-particle-force)=
+### `particle_force`
+
+```python
+particle_force(particles, test_particles, b_field, weights=None, species='electron', backend=None)
+```
+
+```text
+Force of particles on test particles, both with any momentum, as a direct sum.
+
+The arguments are those of particle_fields, with test particles instead of points. This is only the force of the
+particles, and does not include that of b_field. The test particles can be the particles themselves, because a
+particle has no force on another one at exactly the same position.
+
+Parameters
+----------
+test_particles : ParticleGroup or sequence of arrays
+    The same as particles, and of the same species. Arrays are broadcast together. All particles of a
+    ParticleGroup are used, so that the result has the same order.
+
+Returns
+-------
+F : array of shape (3, ...)
+    The x, y and z components of the force on each test particle in eV/m
+```
+
+(api-particle-fields)=
+### `particle_fields`
+
+```python
+particle_fields(particles, points, b_field, weights=None, species='electron', backend=None)
+```
+
+```text
+Electric and magnetic field of particles with any momentum, as a direct sum.
+
+The axes are straight and right-handed, with y along the magnetic field that the particles move in. This is only
+the field of the particles, and does not include that magnetic field.
+
+To get a force use particle_force, and not these fields. The electric and the magnetic force nearly cancel, so
+their sum is not accurate in single precision.
+
+Parameters
+----------
+particles : ParticleGroup or sequence of arrays
+    A ParticleGroup of openPMD-beamphysics, or (x, y, z, px, py, pz). All particles must be at the same time.
+    Positions are in m and momenta in eV/c. Each momentum can also be one number for all particles.
+    Particles in a ParticleGroup that are not alive are ignored.
+
+points : sequence of arrays
+    (x, y, z) of the points to calculate the fields at, in m. They are broadcast together.
+
+b_field : float
+    Vertical magnetic field in T. Particles that move along z turn toward negative x if the product of their
+    charge and b_field is positive, so b_field is negative for electrons in a bend with positive rho.
+
+weights : array or float
+    Charge of each particle in C, without its sign. This can be one number for all particles.
+    Not used for a ParticleGroup, which has its own weights.
+
+species : str
+    'electron', 'positron', 'proton', 'H-' or 'H2+'. Not used for a ParticleGroup, which has its own species.
+
+backend : str
+    'gpu' : single precision, on an Apple or NVIDIA GPU. Requires MLX.
+    'cpu' : double precision, on all cores
+    Default: the GPU if there is one, otherwise the CPU
+
+Returns
+-------
+E, B : arrays of shape (3, ...)
+    The x, y and z components at each point, in V/m and T
+```
+
 ## Convolution
 
 Module `csr3d.convolution`.

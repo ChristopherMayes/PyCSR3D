@@ -12,13 +12,15 @@ project:
     - references.bib
   toc:
     - file: index.md
-    - title: How-to guide
+    - title: How-to guides
       children:
         - file: ../examples/compute_wakefield.ipynb
+        - file: ../examples/particle_wake.ipynb
     - title: Reference
       children:
         - file: components.md
         - file: generated/api.md
+        - file: performance.md
         - file: changelog.md
     - title: Explanation
       children:

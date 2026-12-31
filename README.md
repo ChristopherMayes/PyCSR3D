@@ -18,11 +18,14 @@ https://www.osti.gov/servlets/purl/1869907
 
 The integrated Green functions are exact, and require no numerical integration.
 
+The forces can also be summed directly over the particles, without a grid. The particles can have any momentum, and can be a `ParticleGroup` of [openPMD-beamphysics](https://github.com/ChristopherMayes/openPMD-beamphysics). This runs on Apple and NVIDIA GPUs.
+
 ## Documentation
 
 **https://christophermayes.github.io/PyCSR3D/**
 
 - [How to compute a wakefield](https://christophermayes.github.io/PyCSR3D/compute-wakefield)
+- [How to compute the wakefield of particles](https://christophermayes.github.io/PyCSR3D/particle-wake)
 - [Derivation of the potentials](https://christophermayes.github.io/PyCSR3D/derivation)
 
 The source of the documentation is in [docs](docs). It is built using [mystmd](https://mystmd.org), by running `myst start` in that directory.
@@ -42,6 +45,14 @@ www.github.com/weiyuanlou/PyCSR2D
 pip install git+https://github.com/ChristopherMayes/PyCSR3D
 ```
 
+To use a GPU for the sum over particles, install the optional dependencies as well:
+
+```bash
+pip install "PyCSR3D[gpu] @ git+https://github.com/ChristopherMayes/PyCSR3D"
+```
+
+On Linux this needs glibc 2.35 or later, which `ldd --version` shows.
+
 To develop the package or run the notebooks, clone this repository and use the conda environment:
 
 ```bash
@@ -55,7 +66,7 @@ conda activate csr3d
 python -m pytest tests
 ```
 
-The tests compare the kernels with exact Liénard-Wiechert fields. They compare the wake of a Gaussian bunch with a direct sum of those fields, with the LW3D code, and with the analytic force of Stupakov, [PRAB 25, 014401](https://doi.org/10.1103/PhysRevAccelBeams.25.014401).
+The tests compare the kernels with exact Liénard-Wiechert fields. They compare the wake of a Gaussian bunch with the integral of those fields, with the LW3D code, and with the analytic force of Stupakov, [PRAB 25, 014401](https://doi.org/10.1103/PhysRevAccelBeams.25.014401).
 
 ## Citing PyCSR3D
 
