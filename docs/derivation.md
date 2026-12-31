@@ -20,7 +20,7 @@ Coherent synchrotron radiation (CSR) is an important and often detrimental effec
 
 In 2017 Cai developed a two-dimensional steady-state model without approximations in the retarded angle or the energy [@cai2017], and in 2020 Cai and Ding extended it to three dimensions [@cai2020]. The formulas for the forces are difficult to use numerically because of a strong singularity at the origin. Their solution is to find potential functions and to integrate by parts, so that the density is differentiated instead.
 
-In 2021 Mayes used the Lorentz force with the curvature factor to compute the transverse wakefields [@mayes2021]. A potential was not available for this force, so it was integrated numerically over the grid cells near the origin. This is slow, and limits the accuracy on a coarse grid.
+In 2021 Mayes used the Lorentz force with the curvature factor to compute the transverse wakefields [@mayes2021]. At that time a potential was not available for this force, so it was integrated numerically over the grid cells near the origin. This is slow, and limits the accuracy on a coarse grid.
 
 Here we derive the potentials for the longitudinal field and for these transverse forces. They are closed forms in terms of incomplete elliptic integrals. They include radiation and space charge, and make no approximation in the energy or in the retarded angle. The derivation starts from the Liénard-Wiechert potentials and requires only two integrals, both of which are elliptic.
 
@@ -220,6 +220,16 @@ The integral $V$ has a simple meaning. In the Hamiltonian for the motion in a be
 
 In a discrete convolution the force is integrated over each grid cell. The integral over a cell along the bunch is exactly the difference of the potential between its two ends, so the integrated Green function requires no numerical integration. This is described in [](#sec-igf).
 
+:::{figure} figures/wakefield.svg
+:label: fig-wakefield
+:alt: Two panels over the position along the bunch. In the upper panel the wakefield is a peak near the center of the bunch that falls off more slowly toward the tail, and the four results lie on top of each other. In the lower panel their differences are all smaller than 0.2 percent of the peak.
+:width: 90%
+
+Horizontal wakefield along a Gaussian bunch at $x = y = 0$ (top), and its difference from the analytic formula of Stupakov in percent of the peak (bottom). The bunch is spherically symmetric with an rms size of $\sigma$ = 10 μm, the bending radius is 1 m, and γ = 500. The solid line is the convolution of the charge density with the integrated Green function of $\psi_x$, on a grid of 65 × 65 × 129 points that covers $\pm 5\sigma$ in each dimension. The dashed line is Eq. 42 of Stupakov, the circles are a direct sum of the Liénard-Wiechert fields, and the diamonds are every fifth point from the particle code LW3D. The difference of the solid line is due to the finite size of the grid cells.
+:::
+
+[](#fig-wakefield) shows the horizontal wakefield of a Gaussian bunch computed in this way. It agrees with the analytic formula of Stupakov [@stupakov2022] to within 0.2% of the peak. The formula agrees with a direct sum of the Liénard-Wiechert fields to within 0.02%, and with the particle code LW3D to within 0.4%. These comparisons use none of the formulas derived here, and are described in [](validation.md).
+
 ## Summary
 
 We have derived closed forms for the potentials of the longitudinal field and the two transverse forces of a point charge moving on a circle. They follow from two elliptic integrals and are exact in the energy and in the retarded angle. They have been verified using computer algebra and against the exact fields of a point charge, as described in [](validation.md).
@@ -262,9 +272,9 @@ with $1 - m = d/r^2$. The terms with $F$ and $E$ in Eqs. [](#eq-psi-x) and [](#e
 (sec-cai-ding)=
 ## Appendix: Relation to the potentials of Cai and Ding
 
-The longitudinal potential is the same as that of Cai and Ding [@cai2020]. Their transverse potentials are for the forces $E_x - \beta q B_y$ and $E_y + \beta q B_x$, in which the curvature factor multiplies the magnetic term only. These forces are incorrect for the wakefield of a bunch, because they apply to an observation particle that has the same angular velocity as the source, and the particles in a bunch have the same speed instead. The transverse potentials of Cai and Ding should therefore not be used to compute a wakefield. The correct forces are described in [](forces.md).
+The longitudinal potential is the same as that of Cai and Ding [@cai2020]. Their transverse potentials, Eqs. 24 and 25, are for the forces $E_x - \beta q B_y$ and $E_y + \beta q B_x$, in which the curvature factor multiplies the magnetic term only. These forces are incorrect for the wakefield of a bunch, because they apply to an observation particle that has the same angular velocity as the source, and the particles in a bunch have the same speed instead. The transverse potentials of Cai and Ding should therefore not be used to compute a wakefield. The correct forces are described in [](forces.md).
 
-The potentials of Cai and Ding are related to those above. The same derivation gives them by using
+The same derivation gives the potentials of these forces by using
 
 ```{math}
 :enumerated: false
@@ -276,8 +286,4 @@ W &\equiv \int (\phi - \beta q A_s)\, d\xi = V - x\,U, \\[4pt]
 \end{aligned}
 ```
 
-in place of Eqs. [](#eq-psi-y-from-v) and [](#eq-psi-x-from-v). These are Eqs. 24 and 25 of Cai and Ding, together with the space charge terms in Eq. B7.
-
-:::{note}
-For a numerical comparison, the last term of $\Psi_y$ in Eq. B7 should have a minus sign. The constant $1/\beta q$ in $\Psi_x$ has no effect on the force.
-:::
+in place of Eqs. [](#eq-psi-y-from-v) and [](#eq-psi-x-from-v).
