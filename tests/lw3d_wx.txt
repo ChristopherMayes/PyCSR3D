@@ -1,5 +1,6 @@
 # Wx along z at x = y = 0 from LW3D. Round Gaussian bunch, sigma = 10 um, rho = 1 m, gamma = 500.
-# Copied from examples/CaseB_IGF.ipynb
+# This is the LW3D curve in Fig. 6a of C. Mayes, JINST 16 P10010 (2021), from 624 million particles.
+# The numbers are copied from examples/CaseB_IGF.ipynb.
 # z (m)  Wx (1/m^2)
 -5.00000000e-05 2.09241026e+04
 -4.92187500e-05 2.12926928e+04
