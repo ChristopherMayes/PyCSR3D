@@ -1,0 +1,81 @@
+# Builds the documentation on every pull request, and publishes it to GitHub Pages from main.
+name: Documentation
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0  # the PDF shows the commit that last changed it
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install mystmd
+        run: npm install -g mystmd
+
+      # Makes the PDF. Typst 0.15 removed a symbol that mystmd 1.15 writes.
+      - uses: typst-community/setup-typst@v5
+        with:
+          typst-version: "0.14.2"
+
+      - name: The Python reference is current
+        run: |
+          python docs/generate_api.py
+          git diff --exit-code -- docs/generated
+
+      # The notebook is shown with its stored outputs, so nothing here runs csr3d.
+      # BASE_URL is the path that GitHub Pages serves this repository under.
+      - name: Build the documentation
+        working-directory: docs
+        env:
+          BASE_URL: /${{ github.event.repository.name }}
+        run: |
+          pdf/stamp.sh
+          myst build --typst --strict
+          test -f exports/exact-potentials.pdf  # myst does not fail if Typst does
+          myst build --html --strict
+
+      - name: Package the site for Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/_build/html
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
