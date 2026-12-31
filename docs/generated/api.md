@@ -35,6 +35,11 @@ rho : float
 gamma : float
     relativistic gamma
 
+offset : tuple(float, float, float)
+    Position of the center of the wake mesh relative to the center of the charge mesh, in m. Default: (0, 0, 0)
+    For example, an offset of (0, 0, 1e-3) gives the wake on a mesh that is 1 mm ahead of the bunch.
+    An offset does not have to be a whole number of mesh cells.
+
 component : str
     Integrated Green functions (recommended). Convolve these with the density:
 

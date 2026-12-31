@@ -43,6 +43,8 @@ For a density normalized to one, the products in the table are wakefields in 1/m
 
 The Green function is returned on a grid of twice the size in each dimension, as needed by `fftconvolve3`. The convolved wakefield is on the same grid as the density.
 
+To compute the wakefield somewhere else, use the argument `offset`. It is the position of the center of the wakefield grid relative to the center of the density grid, in meters. For example, `offset=(0, 0, 1e-3)` gives the wakefield 1 mm ahead of the bunch. The offset is in the coordinates above for either sign of `rho`, and does not have to be a whole number of cells.
+
 ## Limits
 
 The wakefields are for the steady state, and for a bunch that is small compared to the bending radius. The transients at the ends of a bend and the shielding by a vacuum chamber are not included.
