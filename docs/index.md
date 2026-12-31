@@ -47,6 +47,7 @@ Both are notebooks that can be downloaded and run.
 **Reference**
 - [](components.md): what each Green function is, and how to use it in a convolution.
 - [](generated/api.md): the functions of the package.
+- [](performance.md): the measured speed of the sum over particles on different computers.
 - [](changelog.md)
 
 **Explanation**
