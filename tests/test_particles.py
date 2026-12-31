@@ -9,12 +9,13 @@ from test_direct import direct_force
 from test_wake import GAMMA, SIGMA
 
 from csr3d import particles
+from csr3d.csr1d import mec2
 from csr3d.particles import particle_fields, particle_wake
 
 
 def exact_fields(particle, point, gamma, rho):
     """x, y, s components of E and cB of one particle: the textbook Lienard-Wiechert fields, with 40 digits."""
-    x, y, z, xp, yp, delta = [mp.mpf(float(v)) for v in particle]
+    x, y, z, *momentum = [mp.mpf(float(v)) for v in particle]
     gamma, rho = mp.mpf(gamma), mp.mpf(rho)
 
     # Fixed axes, with the origin at the center of the design orbit. A particle at z is at the angle z/rho.
@@ -27,11 +28,10 @@ def exact_fields(particle, point, gamma, rho):
         return (rho + x) * ex + y * ey
 
     ex, ey, es = axes(z)
-    slope = xp * ex + yp * ey + es
+    px, py, ps = [p / mp.mpf(mec2) for p in momentum]
     p0 = mp.sqrt(gamma**2 - 1)
-    p = p0 * (1 + delta)
-    energy = mp.sqrt(1 + p**2)
-    v0 = slope / mp.sqrt(slope @ slope) * p / energy
+    energy = mp.sqrt(1 + px**2 + py**2 + ps**2)
+    v0 = (px * ex + py * ey + ps * es) / energy
     turn = p0 / rho / energy  # angle per distance c*t in the vertical field
     start = position(x, y, z)
 
@@ -66,41 +66,82 @@ def exact_fields(particle, point, gamma, rho):
     return at_point @ E, at_point @ np.cross(n, E)
 
 
-def random_particle(rng, scale, angle):
-    return np.append(scale * rng.normal(size=3), angle * rng.normal(size=3))
+def momenta(rng, gamma, spread, n):
+    """px, py, pz in eV/c, with a relative spread around the design momentum. For a large spread, any direction."""
+    p0 = mec2 * np.sqrt(gamma**2 - 1)
+    return p0 * (np.array([[0], [0], [1]]) + spread * rng.normal(size=(3, n)))
 
 
 @pytest.mark.parametrize("rho", [1.0, -1.0, 10.0])
 @pytest.mark.parametrize(
-    "gamma, scale, angle",
-    [(500, 1e-5, 1e-3), (10000, 1e-5, 1e-4), (20, 0.1, 1e-2), (2, 0.1, 0.1)],
+    "gamma, scale, spread",
+    [
+        (500, 1e-5, 1e-3),
+        (10000, 1e-5, 1e-4),
+        (20, 0.1, 1e-2),
+        (2, 0.1, 0.1),
+        (500, 1e-5, 3),
+        (2, 0.1, 3),
+    ],
 )
-def test_single_particle(rho, gamma, scale, angle):
+def test_single_particle(rho, gamma, scale, spread):
     """Any direction and energy of the particle, and large and small distances"""
     rng = np.random.default_rng(1)
     with mp.workdps(40):
         for _ in range(5):
-            particle = random_particle(rng, scale, angle)
-            point = scale * rng.normal(size=3)
-            E, B = exact_fields(particle, point, gamma, rho)
-            beta = mp.sqrt(1 - 1 / mp.mpf(gamma) ** 2)
-            exact = [E[2], E[0] - beta * B[1], E[1] + beta * B[0]]
-
-            arguments = particle[:, None], point, gamma, rho
-            wake = np.array(particle_wake(*arguments, backend="cpu"))
-            np.testing.assert_allclose(
-                wake, np.array(exact, float), rtol=0, atol=1e-8 * abs(wake).max()
-            )
-            fields = np.array(particle_fields(*arguments, backend="cpu"))
-            np.testing.assert_allclose(
-                fields, np.array([E, B], float), rtol=0, atol=1e-8 * abs(fields).max()
-            )
+            position, point = scale * rng.normal(size=(2, 3))
+            particle = np.append(position, momenta(rng, gamma, spread, 1))
+            check_particle(particle, point, gamma, rho)
 
 
-def bunch(n, seed=0):
+@pytest.mark.parametrize("p", [(0, 0, 0), (0, 3e6, 0), (3e6, 0, 0), (0, 0, -3e6)])
+def test_special_directions(p):
+    """At rest, vertical, horizontal and backward"""
+    with mp.workdps(40):
+        check_particle([1e-3, 2e-3, 3e-3, *p], [-1e-3, 1e-3, 5e-3], 500, 1.0)
+
+
+def check_particle(particle, point, gamma, rho):
+    E, B = exact_fields(particle, point, gamma, rho)
+    beta = mp.sqrt(1 - 1 / mp.mpf(gamma) ** 2)
+    exact = [E[2], E[0] - beta * B[1], E[1] + beta * B[0]]
+
+    arguments = np.array(particle)[:, None], point, gamma, rho
+    wake = np.array(particle_wake(*arguments, backend="cpu"))
+    np.testing.assert_allclose(
+        wake, np.array(exact, float), rtol=0, atol=1e-8 * abs(wake).max()
+    )
+    fields = np.array(particle_fields(*arguments, backend="cpu"))
+    np.testing.assert_allclose(
+        fields, np.array([E, B], float), rtol=0, atol=1e-8 * abs(fields).max()
+    )
+
+
+def test_retarded_distance():
+    """The light that arrives now has traveled as far as the distance to the particle was, for any motion"""
+    rng = np.random.default_rng(0)
+    for _ in range(20_000):
+        a, b, y = 10 ** rng.uniform(-6, 1) * rng.normal(size=3)
+        gamma, angle = 1 + 10 ** rng.uniform(-4, 4), rng.uniform(0, np.pi)
+        beta = np.sqrt(1 - 1 / gamma**2)
+        bp, by = beta * np.sin(angle), beta * np.cos(angle)
+        K = 10 ** rng.uniform(-1, 3) / gamma
+
+        def early(s):
+            th = K * s
+            u = a + bp * np.sin(th) / K
+            n = b + bp * 2 * np.sin(th / 2) ** 2 / K
+            return s < np.sqrt(u**2 + n**2 + (y + by * s) ** 2)
+
+        s = particles._retarded(a, b, y, K, 1 / gamma**2, bp, by)
+        # Close to the speed of light the distances here are nearly equal over a long range of s
+        assert early(s * (1 - 1e-5)) and not early(s * (1 + 1e-5))
+
+
+def bunch(n, gamma=GAMMA, spread=1e-3):
     """Round Gaussian bunch with an energy spread and a divergence"""
-    rng = np.random.default_rng(seed)
-    return list(SIGMA * rng.normal(size=(3, n))) + list(1e-3 * rng.normal(size=(3, n)))
+    rng = np.random.default_rng(0)
+    return [*(SIGMA * rng.normal(size=(3, n))), *momenta(rng, gamma, spread, n)]
 
 
 def test_bunch():
@@ -118,6 +159,8 @@ def test_arguments():
     wake = np.array(particle_wake(source, points, GAMMA, 1.0, backend="cpu"))
     assert wake.shape == (3, 3, 2)
 
+    p0 = mec2 * np.sqrt(GAMMA**2 - 1)
+
     # A particle with twice the weight is the same as two particles
     twice = [np.append(v, v[:500]) for v in source]
     weights = np.where(np.arange(1000) < 500, 2.0, 1.0)
@@ -128,7 +171,19 @@ def test_arguments():
     )
     np.testing.assert_allclose(
         particle_wake(source[:3], points, GAMMA, 1.0, backend="cpu"),
-        particle_wake(source[:3] + [0, 0, 0], points, GAMMA, 1.0, backend="cpu"),
+        particle_wake(source[:3] + [0, 0, p0], points, GAMMA, 1.0, backend="cpu"),
+    )
+    # The momentum is relative to the rest energy
+    np.testing.assert_allclose(
+        particle_wake(
+            source[:3] + [2 * p for p in source[3:]],
+            points,
+            GAMMA,
+            1.0,
+            mc2=2 * mec2,
+            backend="cpu",
+        ),
+        wake,
     )
     # A particle has no force on itself
     alone = [v[:1] for v in source[:3]]
@@ -151,15 +206,19 @@ def test_gpu_source_is_single_precision():
 @pytest.mark.skipif(particles.gpu_name() is None, reason="needs a GPU and MLX")
 @pytest.mark.parametrize("function", [particle_wake, particle_fields])
 @pytest.mark.parametrize("rho", [1.0, -1.0, 10.0])
-@pytest.mark.parametrize("gamma", [20, 500, 10000])
-def test_gpu(function, gamma, rho, monkeypatch):
+@pytest.mark.parametrize(
+    "gamma, spread, atol",
+    [(20, 1e-3, 5e-3), (500, 1e-3, 5e-3), (10000, 1e-3, 5e-3), (500, 3, 3e-2)],
+)
+def test_gpu(function, gamma, spread, atol, rho, monkeypatch):
     """
     The GPU sum is a separate program, in single precision.
 
     Nearly all of the difference is due to the rounding of the positions, for the particles closest to a point.
+    It is larger for particles in all directions, because some of them radiate straight at a point.
     """
     monkeypatch.setattr(particles, "PAIRS", 200_000)  # so that it takes several calls
-    source = bunch(100_000)
+    source = bunch(100_000, gamma, spread)
     x, y, z = SIGMA * np.random.default_rng(1).normal(size=(3, 7))
     points = x, y, np.append(z[:6], 0.01)  # the last one is far ahead of the bunch
     cpu, gpu = [
@@ -167,4 +226,4 @@ def test_gpu(function, gamma, rho, monkeypatch):
         for b in ("cpu", "gpu")
     ]
     for a, b in zip(cpu.reshape(-1, 7), gpu.reshape(-1, 7)):
-        np.testing.assert_allclose(b, a, rtol=0, atol=5e-3 * abs(a).max())
+        np.testing.assert_allclose(b, a, rtol=0, atol=atol * abs(a).max())

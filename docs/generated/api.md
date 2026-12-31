@@ -89,7 +89,7 @@ Module `csr3d.particles`.
 ### `particle_wake`
 
 ```python
-particle_wake(particles, points, gamma, rho, weights=None, backend=None)
+particle_wake(particles, points, gamma, rho, weights=None, mc2=mec2, backend=None)
 ```
 
 ```text
@@ -101,21 +101,25 @@ charge, and is in the steady state.
 Parameters
 ----------
 particles : sequence of arrays
-    (x, y, z), or (x, y, z, xp, yp, delta) for particles with different directions and energies.
-    Positions are in m, with z positive toward the head of the bunch. The slopes are xp = px/ps and yp = py/ps,
-    and delta = p/p0 - 1. The slopes and delta can also be numbers.
+    (x, y, z), or (x, y, z, px, py, pz) for particles with different directions and energies.
+    Positions are in m, with z positive toward the head of the bunch. Momenta are in eV/c, along the
+    x, y and s axes at the position of the particle, and can have any direction. Each can also be one number
+    for all particles. Without momenta, all particles move along the bend with the design energy.
 
 points : sequence of arrays
     (x, y, z) of the points to calculate the forces at, in m. They are broadcast together.
 
 gamma : float
-    relativistic gamma of the design energy
+    relativistic gamma of the design energy, which is that of a particle on the bending radius rho
 
 rho : float
     bending radius in m. Negative for a bend in the opposite direction.
 
 weights : array
     Relative charge of each particle. Default: all equal
+
+mc2 : float
+    Rest energy of the particles in eV. Default: electrons. This is used only for the momenta.
 
 backend : str
     'gpu' : single precision, on an Apple or NVIDIA GPU. Requires MLX.
@@ -134,7 +138,7 @@ Ws, Wx, Wy : arrays in the shape of the points
 ### `particle_fields`
 
 ```python
-particle_fields(particles, points, gamma, rho, weights=None, backend=None)
+particle_fields(particles, points, gamma, rho, weights=None, mc2=mec2, backend=None)
 ```
 
 ```text

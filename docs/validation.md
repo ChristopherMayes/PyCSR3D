@@ -38,7 +38,7 @@ The longitudinal and vertical wakefields are compared with the integral only. At
 
 ## Sum over particles
 
-The functions `particle_wake` and `particle_fields` are a separate calculation, because they use neither the potentials nor a grid. For single particles with random positions, directions and energies, they agree with the textbook form of the Liénard-Wiechert fields to 8 digits, for γ from 2 to 10000. In the single precision of a GPU the force of a bunch agrees with the double precision result to within 0.1% in most cases. The largest differences are due to the rounding of the positions of the closest particles, and are far smaller than the noise.
+The functions `particle_wake` and `particle_fields` are a separate calculation, because they use neither the potentials nor a grid. For single particles with random positions and momenta, including particles at rest or moving backward, they agree with the textbook form of the Liénard-Wiechert fields to 8 digits, for γ from 2 to 10000. In the single precision of a GPU the force of a bunch agrees with the double precision result to within 0.1% in most cases. The largest differences are due to the rounding of the positions of the closest particles, and are far smaller than the noise.
 
 [](#fig-wakefield) includes the horizontal wakefield summed over 624 million particles. The [notebook](../examples/particle_wake.ipynb) compares maps of the longitudinal and horizontal wakefields with those on a grid.
 

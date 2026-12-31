@@ -10,6 +10,6 @@ title: Changelog
 - `Fx_case_B_Chris` and `Fy_case_B_Chris` are now `Fx_case_B` and `Fy_case_B`. The old names still work. In v0.2.0 the name `Fx_case_B` was Eq. 17 of Cai and Ding, which is a different force without space charge, so code that called it gets different values.
 - `IGF_z` takes a potential and the cell size in $z$ only, as `IGF_z(potential, x, y, z, dz, gamma, *args)`. In v0.2.0 it was `IGF_z(func, x, y, z, dx, dy, dz, gamma)`.
 - The argument `offset` of `green_mesh` now works. In v0.2.0 it had no effect.
-- `particle_wake` and `particle_fields` are new. They sum the Liénard-Wiechert fields of the individual particles, on an Apple or NVIDIA GPU or on the CPU.
+- `particle_wake` and `particle_fields` are new. They sum the Liénard-Wiechert fields of the individual particles, on an Apple or NVIDIA GPU or on the CPU. The particles can have any momentum.
 - The package requires Python 3.11 or later, and only NumPy, SciPy and Numba. Matplotlib, h5py and mpmath are no longer installed with it.
 - `csr3d.__version__` is new.

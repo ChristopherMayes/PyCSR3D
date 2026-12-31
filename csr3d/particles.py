@@ -16,6 +16,7 @@ Notation, for each particle at the current time:
     a, b, y     the observation point relative to the particle along these axes
     s           distance that the light has traveled since the retarded time
     th = K*s    angle that the particle has turned through since then
+    ux, uy, us  momentum divided by m*c
     ig2         1/gamma^2
     bp, by      velocity in the bend plane, and vertical velocity, in units of c
     D           s*(1 - n.beta)
@@ -30,11 +31,13 @@ import os
 import numpy as np
 from numba import njit, prange
 
+from .csr1d import mec2
+
 CHUNK = 2048  # particles per GPU thread
 PAIRS = 1_000_000_000  # per GPU call. An operating system can stop a call that takes several seconds.
 
 
-def particle_wake(particles, points, gamma, rho, weights=None, backend=None):
+def particle_wake(particles, points, gamma, rho, weights=None, mc2=mec2, backend=None):
     """
     Longitudinal field and transverse forces of a bunch, as a direct sum over its particles.
 
@@ -44,21 +47,25 @@ def particle_wake(particles, points, gamma, rho, weights=None, backend=None):
     Parameters
     ----------
     particles : sequence of arrays
-        (x, y, z), or (x, y, z, xp, yp, delta) for particles with different directions and energies.
-        Positions are in m, with z positive toward the head of the bunch. The slopes are xp = px/ps and yp = py/ps,
-        and delta = p/p0 - 1. The slopes and delta can also be numbers.
+        (x, y, z), or (x, y, z, px, py, pz) for particles with different directions and energies.
+        Positions are in m, with z positive toward the head of the bunch. Momenta are in eV/c, along the
+        x, y and s axes at the position of the particle, and can have any direction. Each can also be one number
+        for all particles. Without momenta, all particles move along the bend with the design energy.
 
     points : sequence of arrays
         (x, y, z) of the points to calculate the forces at, in m. They are broadcast together.
 
     gamma : float
-        relativistic gamma of the design energy
+        relativistic gamma of the design energy, which is that of a particle on the bending radius rho
 
     rho : float
         bending radius in m. Negative for a bend in the opposite direction.
 
     weights : array
         Relative charge of each particle. Default: all equal
+
+    mc2 : float
+        Rest energy of the particles in eV. Default: electrons. This is used only for the momenta.
 
     backend : str
         'gpu' : single precision, on an Apple or NVIDIA GPU. Requires MLX.
@@ -72,11 +79,15 @@ def particle_wake(particles, points, gamma, rho, weights=None, backend=None):
         Multiply by Q/(4 pi epsilon_0) for V/m. These are the forces themselves. Those of green_mesh include
         the curvature factor 1 + x/rho, which is very close to 1.
     """
-    Wx, Wy, Ws = _sum(particles, points, gamma, rho, weights, backend, fields=False)
+    Wx, Wy, Ws = _sum(
+        particles, points, gamma, rho, weights, mc2, backend, fields=False
+    )
     return Ws, np.sign(rho) * Wx, Wy
 
 
-def particle_fields(particles, points, gamma, rho, weights=None, backend=None):
+def particle_fields(
+    particles, points, gamma, rho, weights=None, mc2=mec2, backend=None
+):
     """
     Electric and magnetic field of a bunch, as a direct sum over its particles.
 
@@ -91,7 +102,7 @@ def particle_fields(particles, points, gamma, rho, weights=None, backend=None):
         The x, y and s components at each point in 1/m^2, for a bunch of unit charge.
         Multiply by Q/(4 pi epsilon_0) for V/m.
     """
-    out = _sum(particles, points, gamma, rho, weights, backend, fields=True)
+    out = _sum(particles, points, gamma, rho, weights, mc2, backend, fields=True)
     if (
         rho < 0
     ):  # E is a vector and B is a pseudovector, so they are mirrored differently
@@ -112,9 +123,9 @@ def gpu_name():
     return None
 
 
-def _sum(particles, points, gamma, rho, weights, backend, fields):
+def _sum(particles, points, gamma, rho, weights, mc2, backend, fields):
     if len(particles) not in (3, 6):
-        raise ValueError("particles must be (x, y, z) or (x, y, z, xp, yp, delta)")
+        raise ValueError("particles must be (x, y, z) or (x, y, z, px, py, pz)")
     if backend not in (None, "cpu", "gpu"):
         raise ValueError(f"Unknown backend: {backend}")
     if backend is None:
@@ -132,8 +143,9 @@ def _sum(particles, points, gamma, rho, weights, backend, fields):
     # Positions, relative to the center of the bunch because of the single precision
     centers = [float(np.mean(p, dtype=float)) for p in particles[:3]]
     positions = [np.asarray(p).ravel() for p in particles[:3]]
-    # The others can be one number for all particles
-    others = list(particles[3:]) or [0.0, 0.0, 0.0]
+    # The others can be one number for all particles. Momenta are divided by m*c.
+    others = [np.asarray(p) / mc2 for p in particles[3:]]
+    others = others or [0.0, 0.0, math.sqrt(gamma**2 - 1)]
     others.append(1.0 if weights is None else weights)
     others = [np.atleast_1d(o).ravel() for o in others]
     if any(p.size != n for p in positions) or any(o.size not in (1, n) for o in others):
@@ -181,12 +193,26 @@ def _trig(th):
 
 
 @njit(error_model="numpy", inline="always")
+def _light_cone(s, a, b, y, K, ig2, bp, by, d2):
+    """f = s^2 - R(s)^2, and half of its derivative, which is D"""
+    g1, g2, g3, sn, vc = _trig(K * s)
+    f = (
+        s * s * (ig2 + bp * bp * g2)
+        - d2
+        - 2 * s * (bp * (a * (1 - g1) + b * g3) + by * y)
+    )
+    D = s * (ig2 + bp * bp * g1) - bp * (a * (1 - vc) + b * sn) - by * y
+    return f, D
+
+
+@njit(error_model="numpy", inline="always")
 def _retarded(a, b, y, K, ig2, bp, by):
     """
     Solve s = |R(s)| for the retarded distance s, by Newton's method.
 
-    There is exactly one solution, because the particle is slower than light. The starting point is an upper limit
-    for it, from the first terms of the series in K*s.
+    There is exactly one solution, because the particle is slower than light. The starting point is from the first
+    terms of the series in K*s. If this does not converge, which is rare and only for particles at a large angle to
+    the bend or with a low energy, the solution is found by bisection.
     """
     d2 = a * a + b * b + y * y
     c4 = bp * bp * K * K / 12
@@ -201,35 +227,37 @@ def _retarded(a, b, y, K, ig2, bp, by):
         root = math.sqrt(c1 * c1 + c2 * d2)
         s = min(s, (c1 + root) / c2 if c1 > 0 else d2 / (root - c1))
 
-    for _ in range(50):
-        g1, g2, g3, sn, vc = _trig(K * s)
-        f = (
-            s * s * (ig2 + bp * bp * g2)
-            - d2
-            - 2 * s * (bp * (a * (1 - g1) + b * g3) + by * y)
-        )
-        D = s * (ig2 + bp * bp * g1) - bp * (a * (1 - vc) + b * sn) - by * y
+    for _ in range(16):
+        f, D = _light_cone(s, a, b, y, K, ig2, bp, by, d2)
         step = f / (2 * D)
         if not step < 0.75 * s:  # also if D = 0
             step = 0.75 * s
         s -= step
         if abs(step) < 1e-12 * s:
-            break
+            return s
+
+    # The distance to the particle changes by less than beta*s
+    beta = math.sqrt(bp * bp + by * by)
+    low, high = math.sqrt(d2) / (1 + beta), math.sqrt(d2) * (1 + beta) / ig2
+    for _ in range(60):
+        s = math.sqrt(low) * math.sqrt(high)
+        if _light_cone(s, a, b, y, K, ig2, bp, by, d2)[0] < 0:
+            low = s
+        else:
+            high = s
     return s
 
 
 @njit(parallel=True, error_model="numpy")
-def sum_particles(
-    sx, sy, sz, sxp, syp, sdelta, weight, points, irho, radius, ig0, fields
-):
+def sum_particles(sx, sy, sz, sux, suy, sus, weight, points, irho, radius, ig0, fields):
     """
     Double precision sum. Returns x, y, s components of the force, or of E and then cB, for each point.
 
     irho is the curvature of the orbit, radius is the radius of the center of the bunch, and ig0 is 1/gamma^2 of the
-    design energy. The arrays from sxp to weight can have a single element.
+    design energy. The arrays from sux to weight can have a single element.
     """
     n = sx.size
-    ixp, iyp, idelta, iw = [int(v.size > 1) for v in (sxp, syp, sdelta, weight)]
+    iux, iuy, ius, iw = [int(v.size > 1) for v in (sux, suy, sus, weight)]
     beta0 = math.sqrt(1 - ig0)
     out = np.zeros((6 if fields else 3, points.shape[1]))
     nblock = 256
@@ -244,23 +272,21 @@ def sum_particles(
                 x, y, z = ox - sx[k], oy - sy[k], oz - sz[k]
                 if x == 0 and y == 0 and z == 0:
                     continue  # no force of a particle on itself
-                xp, yp, p = sxp[k * ixp], syp[k * iyp], 1 + sdelta[k * idelta]
+                ux, uy, us = sux[k * iux], suy[k * iuy], sus[k * ius]
 
-                # Velocity of the particle
-                g2 = p * p * (1 - ig0) / ig0
-                ig2 = 1 / (1 + g2)
-                xp2 = 1 + xp * xp
-                beta = math.sqrt(1 - ig2)
-                by = beta * yp / math.sqrt(xp2 + yp * yp)
-                bp = beta * math.sqrt(xp2 / (xp2 + yp * yp))
-                K = beta0 * irho * math.sqrt(ig2 / ig0)
+                # Velocity of the particle, and its direction in the bend plane
+                up = math.sqrt(ux * ux + us * us)
+                ig2 = 1 / (1 + up * up + uy * uy)
+                ig = math.sqrt(ig2)
+                bp, by = up * ig, uy * ig
+                K = beta0 * irho * ig / math.sqrt(ig0)
+                c, q = (us / up, ux / up) if up > 0 else (1.0, 0.0)
 
                 # Observation point, from the axes of the bend at the particle to those along its velocity
                 sh, ch = math.sin(z * irho / 2), math.cos(z * irho / 2)
                 sn, vc = 2 * sh * ch, 2 * sh * sh
                 cs = 1 - vc
                 as_, bs = (radius + ox) * sn, x - (radius + ox) * vc
-                c, q = 1 / math.sqrt(xp2), xp / math.sqrt(xp2)
                 a, b = as_ * c + bs * q, bs * c - as_ * q
                 # The same for the direction of the bend at the observation point
                 dc, dq = cs * c - sn * q, -(sn * c + cs * q)
@@ -290,7 +316,10 @@ def sum_particles(
                 else:
                     # E + beta x (n x E) = E (1 - n.beta) + n (E.beta), with beta of the observer
                     tu, tn = beta0 * dc, beta0 * dq
-                    du = ((ig0 - ig2) + tn * tn - by * by) / (bp + tu)
+                    if tu > 0:
+                        du = ((ig0 - ig2) + tn * tn - by * by) / (bp + tu)
+                    else:
+                        du = bp - tu
                     m = (ig2 + ig0 + du * du + tn * tn + by * by) / 2
                     m += tu * bp * g1 - tn * bp * g3 - (tu * a + tn * b) / s
                     power = tu * Eu + tn * En
@@ -338,6 +367,16 @@ FUNCTION Trig trig(float th) {
     return r;
 }
 
+struct Cone { float f, D; };
+
+FUNCTION Cone light_cone(float s, float a, float b, float y, float K, float ig2, float bp, float by, float d2) {
+    Cone c;
+    Trig r = trig(K*s);
+    c.f = s*s*(ig2 + bp*bp*r.g2) - d2 - 2.0f*s*(bp*(a*(1.0f - r.g1) + b*r.g3) + by*y);
+    c.D = s*(ig2 + bp*bp*r.g1) - bp*(a*(1.0f - r.vc) + b*r.sn) - by*y;
+    return c;
+}
+
 FUNCTION float retarded(float a, float b, float y, float K, float ig2, float bp, float by) {
     float d2 = a*a + b*b + y*y;
     float c4 = bp*bp*K*K/12.0f;
@@ -351,14 +390,19 @@ FUNCTION float retarded(float a, float b, float y, float K, float ig2, float bp,
         float root = sqrt(c1*c1 + c2*d2);
         s = min(s, c1 > 0.0f ? (c1 + root)/c2 : d2/(root - c1));
     }
-    for (int i = 0; i < 50; i++) {
-        Trig r = trig(K*s);
-        float f = s*s*(ig2 + bp*bp*r.g2) - d2 - 2.0f*s*(bp*(a*(1.0f - r.g1) + b*r.g3) + by*y);
-        float D = s*(ig2 + bp*bp*r.g1) - bp*(a*(1.0f - r.vc) + b*r.sn) - by*y;
-        float ds = f/(2.0f*D);
+    for (int i = 0; i < 16; i++) {
+        Cone c = light_cone(s, a, b, y, K, ig2, bp, by, d2);
+        float ds = c.f/(2.0f*c.D);
         if (!(ds < 0.75f*s)) ds = 0.75f*s;
         s -= ds;
-        if (fabs(ds) < 3e-6f*s) break;
+        if (fabs(ds) < 3e-6f*s) return s;
+    }
+    float beta = sqrt(bp*bp + by*by);
+    float low = sqrt(d2)/(1.0f + beta), high = sqrt(d2)*(1.0f + beta)/ig2;
+    for (int i = 0; i < 30; i++) {
+        s = sqrt(low)*sqrt(high);
+        if (light_cone(s, a, b, y, K, ig2, bp, by, d2).f < 0.0f) low = s;
+        else high = s;
     }
     return s;
 }
@@ -383,20 +427,18 @@ GPU_SOURCE = """
         for (; k < next; k++) {
             float x = ox - sx[k], y = oy - sy[k], z = oz - sz[k];
             if (x == 0.0f && y == 0.0f && z == 0.0f) continue;
-            float xp = sxp[k*sizes[5]], yp = syp[k*sizes[6]], p = 1.0f + sdelta[k*sizes[7]];
+            float ux = sux[k*sizes[5]], uy = suy[k*sizes[6]], us = sus[k*sizes[7]];
 
-            float g2 = p*p*(1.0f - ig0)/ig0;
-            float ig2 = 1.0f/(1.0f + g2);
-            float xp2 = 1.0f + xp*xp;
-            float beta = sqrt(1.0f - ig2);
-            float by = beta*yp/sqrt(xp2 + yp*yp);
-            float bp = beta*sqrt(xp2/(xp2 + yp*yp));
-            float K = beta0*irho*sqrt(ig2/ig0);
+            float up = sqrt(ux*ux + us*us);
+            float ig2 = 1.0f/(1.0f + up*up + uy*uy);
+            float ig = sqrt(ig2);
+            float bp = up*ig, by = uy*ig;
+            float K = beta0*irho*ig/sqrt(ig0);
+            float c = up > 0.0f ? us/up : 1.0f, q = up > 0.0f ? ux/up : 0.0f;
 
             float sh = sin(0.5f*z*irho), ch = cos(0.5f*z*irho);
             float sn = 2.0f*sh*ch, vc = 2.0f*sh*sh, cs = 1.0f - vc;
             float as = (radius + ox)*sn, bs = x - (radius + ox)*vc;
-            float c = 1.0f/sqrt(xp2), q = xp/sqrt(xp2);
             float a = as*c + bs*q, b = bs*c - as*q;
             float dc = cs*c - sn*q, dq = -(sn*c + cs*q);
 
@@ -423,7 +465,7 @@ GPU_SOURCE = """
                 t[5] += nx*Ey - ny*Ex;
             } else {
                 float tu = beta0*dc, tn = beta0*dq;
-                float du = ((ig0 - ig2) + tn*tn - by*by)/(bp + tu);
+                float du = tu > 0.0f ? ((ig0 - ig2) + tn*tn - by*by)/(bp + tu) : bp - tu;
                 float m = 0.5f*(ig2 + ig0 + du*du + tn*tn + by*by);
                 m += tu*bp*r.g1 - tn*bp*r.g3 - (tu*a + tn*b)/s;
                 float power = tu*Eu + tn*En;
@@ -467,7 +509,7 @@ def _sum_gpu(*arguments):
         _find_cuda_headers()
     kernel = (mx.fast.metal_kernel if name == "metal" else mx.fast.cuda_kernel)(
         name="csr3d_sum_particles",
-        input_names="sx sy sz sxp syp sdelta weight points parameters sizes".split(),
+        input_names="sx sy sz sux suy sus weight points parameters sizes".split(),
         output_names=["out"],
         header=GPU_HEADER,
         source=THREAD_INDEX[name] + GPU_SOURCE,
