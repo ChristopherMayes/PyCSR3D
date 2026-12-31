@@ -6,3 +6,4 @@
 | Apple M3 Max, 16 threads | 0.067 | 0.063 | 0.056 | macOS 27.0.1 | c98c94e | 2026-12-31 |
 | NVIDIA A100-SXM4-40GB (cuda) | 17 | 16 | 2.8 | Linux | a83487a | 2026-12-31 |
 | AMD EPYC 7763 64-Core Processor, 128 threads | 0.34 | 0.39 | 0.24 | Linux | a83487a | 2026-12-31 |
+| AMD EPYC 7763 64-Core Processor, 256 threads | 0.67 | 0.64 | 0.22 | Linux | a83487a | 2026-12-31 |
