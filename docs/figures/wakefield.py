@@ -38,17 +38,44 @@ DIAMONDS = dict(ls="", marker="D", ms=3.6, color=AQUA, zorder=3)
 CROSSES = dict(ls="", marker="x", ms=5.5, mew=1.5, color=PURPLE, zorder=5)
 
 
-def particle_sum(z, sigma, gamma, y=0.0, component=1, batches=6, size=104_000_000):
-    """Wx or Wy at x = 0, from the particles of a round Gaussian bunch. The number of electrons in 100 pC."""
+# 624 million particles, which is the number of electrons in 100 pC
+BATCHES, SIZE = 6, 104_000_000
+
+
+def particles(sigma, seed):
+    """One batch of the particles of a round Gaussian bunch. Both figures use the same batches."""
+    rng = np.random.default_rng(seed)
+    return [
+        np.float32(sigma) * rng.standard_normal(SIZE, dtype=np.float32)
+        for _ in range(3)
+    ]
+
+
+def particle_sum(z, sigma, gamma, y=0.0, component=1):
+    """Wx or Wy at x = 0, for component 1 or 2"""
     total = 0
-    for seed in range(batches):
-        rng = np.random.default_rng(seed)
-        source = [
-            np.float32(sigma) * rng.standard_normal(size, dtype=np.float32)
-            for _ in range(3)
-        ]
-        total += particle_wake(source, (0, y, z), gamma, 1.0)[component]
-    return total / batches
+    for seed in range(BATCHES):
+        total += particle_wake(particles(sigma, seed), (0, y, z), gamma, 1.0)[component]
+    return total / BATCHES
+
+
+def nearest_particle(z, sigma, gamma, y):
+    """
+    Distance from the point (0, y, z) to the nearest particle, and Wy of this particle alone.
+
+    The distance is in the rest frame of the bunch, where z is longer by gamma. This is the one that sets the force.
+    """
+    found = []
+    for seed in range(BATCHES):
+        px, py, pz = particles(sigma, seed)
+        near = np.hypot(px, py - np.float32(y)) < 0.1 * sigma
+        px, py, pz = (v[near].astype(float) for v in (px, py, pz))
+        distance = np.sqrt(px**2 + (py - y) ** 2 + (gamma * (pz - z)) ** 2)
+        i = np.argmin(distance)
+        found.append((distance[i], (px[i], py[i], pz[i])))
+    distance, position = min(found)
+    wake = particle_wake(position, (0, y, z), gamma, 1.0)[2]
+    return distance, float(np.squeeze(wake)) / (BATCHES * SIZE)
 
 
 def main():
@@ -240,11 +267,21 @@ def vertical(args):
         d = np.sort(abs(difference(z, values)))
         print(
             f"Wy, {name}: at most {d[-1]:.2f}% of the peak from the integral of the fields, "
-            f"then {d[-2]:.2f}%, median {np.median(d):.2f}%"
+            f"then {d[-2]:.2f}%"
         )
     print(
-        f"Wy: y = {y / SIGMA} sigma, peak {direct.max():.4f} at z = "
-        f"{z_straight[np.argmax(reference(z_straight))]:.2f} sigma, straight beam {straight.max():.4f}"
+        f"Wy, sum over particles: median {np.median(abs(scatter[abs(z_sum) < 2])):.2f}% within 2 sigma of the center"
+    )
+    worst = z_sum[np.argmax(abs(scatter))]
+    distance, alone = nearest_particle(worst * SIGMA, SIGMA, GAMMA, y)
+    print(
+        f"Wy, sum over particles: the largest difference is at z = {worst:.2f} sigma. The nearest particle is at "
+        f"{distance * 1e9:.0f} nm in the rest frame, and its force is {alone * SIGMA / direct.max() * 100:.1f}% of the peak"
+    )
+    fine = np.linspace(-1, 1, 2001)
+    print(
+        f"Wy: y = {y / SIGMA:.2f} sigma, peak {reference(fine).max():.4f} at z = "
+        f"{fine[np.argmax(reference(fine))]:.3f} sigma, straight beam {straight.max():.4f}"
     )
 
 
