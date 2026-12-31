@@ -15,6 +15,8 @@ The small circle at the origin is the particle. It moves toward positive $z$, wh
 
 **Find the radiation.** Press *Whole orbit*, which shows the plane from above. The particle continuously emits light along its direction of motion, and this light forms a spiral, the dashed curve. The force is strongest close to it. Zoom out to see that the spiral continues, with a distance of $2\pi\rho/\beta$ between its arms. The width of the strong field decreases quickly with γ. The spiral appears only from above. In the plane $z$–$x$, where $z$ follows the orbit, the orbit is a straight line, and the arms of the spiral are nearly straight as well.
 
+**See it in 3D.** Select *3D* to show the strength as a height as well as a color. Drag to turn the surface, and hold Shift while dragging to move. The height follows the color scale, which is logarithmic by default, and the surface is cut off at the ends of the scale.
+
 **See where the field comes from.** Move the pointer over the map. The dotted line starts where the particle was when it emitted the field at the pointer. For a point ahead of the particle this is far behind it, because the light only slowly gains on the particle. This is why the tail of a bunch affects its head.
 
 **Compare space charge and radiation.** Press *Close to the particle*. The map is now close to that of a charge that moves in a straight line, for which the horizontal force is the same on both sides except for its sign. Zoom out to see where the curvature of the orbit begins to matter.

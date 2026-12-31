@@ -208,6 +208,133 @@ function quantile(sorted, f) {
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(f * (sorted.length - 1))))];
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// The 3D view: the height is the position in the color scale. The lines of the map are the texture of the surface.
+// The map is from -aspect to aspect and from -1 to 1. The projection is parallel, and from straight above it is the map.
+// ---------------------------------------------------------------------------------------------------------------
+
+const TALL = 0.6;
+
+const VERTEX = `
+attribute vec3 at; attribute vec2 slope; attribute float wall;
+uniform vec2 turn, tilt, fit; uniform float middle, aspect;
+varying vec2 where; varying float light, side, height, steep;
+void main() {
+  mat2 turned = mat2(turn.x, turn.y, -turn.y, turn.x);
+  vec2 p = turned * at.xy;
+  gl_Position = vec4(p.x * fit.x, (p.y * tilt.y + at.z * tilt.x - middle) * fit.y, 0.2 * (p.y * tilt.x - at.z * tilt.y), 1.0);
+  vec3 normal = normalize(vec3(turned * -slope, 1.0));
+  light = 0.55 + 0.5 * max(0.0, dot(normal, normalize(vec3(-0.5, -0.4, 0.9))));
+  where = vec2(0.5 + 0.5 * at.x / aspect, 0.5 - 0.5 * at.y);
+  side = wall;
+  steep = length(slope);
+  height = at.z / ${TALL};
+}`;
+
+// The colors and the contours are from the height, such that they are smooth on a steep part of the surface
+const FRAGMENT = `
+#extension GL_OES_standard_derivatives : enable
+precision highp float;
+uniform sampler2D lines, colors; uniform vec2 contours;
+varying vec2 where; varying float light, side, height, steep;
+void main() {
+  if (side > 0.0) { gl_FragColor = vec4(0.62, 0.66, 0.70, 1.0); return; }
+  vec3 color = texture2D(colors, vec2(0.5 + 0.5 * height, 0.5)).rgb;
+  float t = abs(height) * contours.x + contours.y, wide = fwidth(t);
+  float contour = wide > 0.0 ? (1.0 - smoothstep(0.2, 0.9, abs(fract(t + 0.5) - 0.5) / wide)) * (1.0 - smoothstep(0.1, 0.3, wide)) : 0.0;
+  // A line would be stretched on a steep part
+  vec4 line = texture2D(lines, where) * (1.0 - smoothstep(6.0, 15.0, steep));
+  gl_FragColor = vec4((color * (1.0 - 0.35 * contour) * (1.0 - line.a) + line.rgb) * light, 1.0);
+}`;
+
+/** Draws the surface on a canvas of its own. Returns null if the browser has no WebGL. */
+function createSurface() {
+  const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl", { antialias: true });
+  if (!gl || !gl.getExtension("OES_element_index_uint") || !gl.getExtension("OES_standard_derivatives")) return null;
+  const program = gl.createProgram();
+  for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+    const shader = gl.createShader(kind);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  [["at", 3, 0], ["slope", 2, 12], ["wall", 1, 20]].forEach(([name, size, offset]) => {
+    const place = gl.getAttribLocation(program, name);
+    gl.enableVertexAttribArray(place);
+    gl.vertexAttribPointer(place, size, gl.FLOAT, false, 24, offset);
+  });
+  const uniform = (name) => gl.getUniformLocation(program, name);
+  ["colors", "lines"].forEach((name, i) => {
+    gl.uniform1i(uniform(name), i);
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    if (name === "colors") gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, COLORS.length / 3, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, COLORS);
+  });
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.enable(gl.DEPTH_TEST);
+  let count = 0;
+
+  return {
+    canvas,
+    /** The points of the image, and walls from its edges down to the floor */
+    load({ width, height, heights }, aspect, floor) {
+      const step = Math.max(1, Math.round(width / 800)), n = Math.floor((width - 1) / step) + 1, m = Math.floor((height - 1) / step) + 1;
+      const dx = (2 * aspect * step) / width, dy = (2 * step) / height, edge = 2 * (n + m);
+      const points = new Float32Array(6 * (n * m + 2 * edge)), order = new Uint32Array(6 * (n * m + edge));
+      const H = (i, j) => heights[Math.min(m - 1, Math.max(0, j)) * step * width + Math.min(n - 1, Math.max(0, i)) * step];
+      const slope = (a, b, d) => (Number.isFinite(a - b) ? (a - b) / (2 * d) : 0);
+      let k = 0;
+      const put = (...values) => { points.set(values, 6 * k); return k++; };
+      const x = (i) => aspect * ((2 * (i * step + 0.5)) / width - 1), y = (j) => 1 - (2 * (j * step + 0.5)) / height;
+      for (let j = 0; j < m; j++)
+        for (let i = 0; i < n; i++, k++) {
+          const q = 6 * k;
+          points[q] = x(i); points[q + 1] = y(j); points[q + 2] = H(i, j);
+          points[q + 3] = slope(H(i + 2, j), H(i - 2, j), 2 * dx);
+          points[q + 4] = slope(H(i, j - 2), H(i, j + 2), 2 * dy);
+        }
+      count = 0;
+      const quad = (a, b, c, d) => { for (const v of [a, b, c, b, d, c]) order[count++] = v; };
+      for (let j = 0; j + 1 < m; j++)
+        for (let i = 0; i + 1 < n; i++)
+          if (Number.isFinite(H(i, j) + H(i + 1, j) + H(i, j + 1) + H(i + 1, j + 1))) quad(j * n + i, j * n + i + 1, (j + 1) * n + i, (j + 1) * n + i + 1);
+      for (const [size, at] of [[n, (i) => [i, 0]], [n, (i) => [i, m - 1]], [m, (j) => [0, j]], [m, (j) => [n - 1, j]]])
+        for (let i = 0, before = null; i < size; i++) {
+          const [a, b] = at(i);
+          if (!Number.isFinite(H(a, b))) { before = null; continue; }
+          const now = put(x(a), y(b), H(a, b), 0, 0, 1);
+          put(x(a), y(b), floor, 0, 0, 1);
+          if (before !== null) quad(before, now, before + 1, now + 1);
+          before = now;
+        }
+      gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order.subarray(0, count), gl.DYNAMIC_DRAW);
+    },
+    draw(lines, width, height, aspect, { turn, tilt, fit, middle, contours }) {
+      if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
+      gl.viewport(0, 0, width, height);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lines);
+      gl.uniform2fv(uniform("turn"), turn);
+      gl.uniform2fv(uniform("tilt"), tilt);
+      gl.uniform2fv(uniform("fit"), fit);
+      gl.uniform2fv(uniform("contours"), contours);
+      gl.uniform1f(uniform("middle"), middle);
+      gl.uniform1f(uniform("aspect"), aspect);
+      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+    },
+    remove: () => gl.getExtension("WEBGL_lose_context")?.loseContext(),
+  };
+}
+
 const HTML = `
 <style>
   .csr { font: 14px/1.4 system-ui, sans-serif; color: inherit; }
@@ -237,6 +364,7 @@ const HTML = `
     <label><span class="oname"></span> <input type="range" name="offset" min="0" max="100" step="1" aria-label="Position of the plane">
       <span class="value"></span></label>
     <label>Colors <select name="scale"><option value="log">logarithmic</option><option value="linear">linear</option></select></label>
+    <label><input type="checkbox" name="solid"> 3D</label>
     <label><input type="checkbox" name="equal"> Equal scales</label>
     <label><input type="checkbox" name="light" checked> Light emitted straight ahead</label>
   </div>
@@ -263,6 +391,7 @@ function render({ model, el }) {
   const state = {
     quantity: option("quantity", "Fx"), plane: option("plane", "zx"), gamma: option("gamma", 3),
     offset: option("offset", 0), scale: option("scale", null), equal: option("equal", true), h: 0, v: 0, wh: 1, wv: 1, // center and half width
+    solid: option("solid", false), turn: option("turn", -25), tilt: option("tilt", 40), // direction of the 3D view, in degrees
   };
 
   for (const group of ["Force", "Potential"]) {
@@ -298,6 +427,7 @@ function render({ model, el }) {
     input.quantity.value = state.quantity;
     input.plane.value = state.plane;
     input.scale.value = scale();
+    input.solid.checked = state.solid;
     input.equal.checked = equal();
     input.equal.disabled = Boolean(P.equal);
     input.gamma.value = (Math.log(state.gamma) - GAMMA[0]) / (GAMMA[1] - GAMMA[0]);
@@ -314,7 +444,9 @@ function render({ model, el }) {
   const plotHeight = () => canvas.clientHeight - TOP - BOTTOM;
   const plotWidth = () => canvas.clientWidth - LEFT - RIGHT;
 
+  /** The coordinates at a point of the canvas, or null if the surface is not there */
   function pointAt(px, py) {
+    if (state.solid) return pick(px, py);
     return [state.h + ((2 * (px - LEFT)) / plotWidth() - 1) * state.wh, state.v - ((2 * (py - TOP)) / plotHeight() - 1) * state.wv];
   }
 
@@ -401,7 +533,118 @@ function render({ model, el }) {
     const picture = document.createElement("canvas");
     [picture.width, picture.height] = [width, height];
     picture.getContext("2d").putImageData(pixels, 0, 0);
-    return { picture, box };
+    return { picture, box, width, height, values, heights: null };
+  }
+
+  /** The heights of the surface, averaged over the neighbors because there can be a step where the sign changes */
+  function relief(values, width, height) {
+    const a = Float32Array.from(values, position);
+    for (const [step, size] of [[1, width], [width, height], [1, width], [width, height]]) {
+      const b = a.slice();
+      for (let n = 0; n < a.length; n++) {
+        const i = step === 1 ? n % width : Math.floor(n / width);
+        if (i > 0 && i < size - 1 && Number.isFinite(b[n - step] + b[n + step])) a[n] = (b[n - step] + 2 * b[n] + b[n + step]) / 4;
+      }
+    }
+    return a.map((v) => TALL * v);
+  }
+
+  // ------------------------------------------- 3D view
+
+  let surface = null, loaded = null, floor = 0;
+  const aspect = () => plotWidth() / plotHeight();
+
+  /** The projection, which fits the surface and its labels in the canvas */
+  function projection() {
+    const a = (state.turn * Math.PI) / 180, b = (state.tilt * Math.PI) / 180, A = aspect();
+    const [ca, sa, cb, sb] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)];
+    const wide = A * Math.abs(ca) + Math.abs(sa), deep = A * Math.abs(sa) + Math.abs(ca), top = floor < 0 && levels.sign < 0 ? 0 : TALL;
+    const middle = (cb * (floor + top)) / 2, left = 75, right = canvas.clientWidth - RIGHT - 25, low = canvas.clientHeight - 48;
+    const size = Math.min((right - left) / 2 / wide, (low - 12) / 2 / (deep * sb + (cb * (top - floor)) / 2));
+    const center = [(left + right) / 2, (12 + low) / 2];
+    return {
+      size, center, ca, sa, cb, sb, middle, top,
+      at: (p, q, height) => [center[0] + size * (p * ca - q * sa), center[1] - size * ((p * sa + q * ca) * sb + height * cb - middle)],
+    };
+  }
+
+  /** The first point of the surface behind a point of the canvas */
+  function pick(px, py) {
+    if (!image?.heights || px > canvas.clientWidth - RIGHT) return null;
+    const { size, center, ca, sa, cb, sb, middle, top } = projection(), A = aspect();
+    const right = (px - center[0]) / size, up = (center[1] - py) / size + middle, { width, height, heights } = image;
+    for (let i = 0; i <= 600; i++) {
+      const level = top + ((floor - top) * i) / 600, away = (up - level * cb) / sb;
+      const p = right * ca + away * sa, q = away * ca - right * sa;
+      if (Math.abs(p) > A || Math.abs(q) > 1) continue;
+      const n = Math.min(height - 1, Math.floor(((1 - q) / 2) * height)) * width + Math.min(width - 1, Math.floor(((p / A + 1) / 2) * width));
+      if (heights[n] >= level) return [state.h + (p / A) * state.wh, state.v + q * state.wv];
+    }
+    return null;
+  }
+
+  /** Factor and offset from a height to the number of the contour, which are the same contours as in paint */
+  function contours() {
+    if (levels.kind === "log") return [levels.decades, (levels.top - levels.decades) % 1];
+    const marks = spots(), step = marks[1] - marks[0] || 1;
+    return levels.kind === "linear" ? [levels.limit / step, 0] : [(levels.high - levels.low) / step, (levels.low / step) % 1];
+  }
+
+  function drawSolid(c, ink, ratio) {
+    if (!image) return;
+    const A = aspect(), w = plotWidth(), h = plotHeight();
+    image.heights ??= relief(image.values, image.width, image.height);
+    if (loaded !== image) {
+      floor = image.heights.some((v) => v < 0) ? -TALL : 0;
+      surface.load(image, A, floor);
+      loaded = image;
+    }
+    const picture = document.createElement("canvas"), t = picture.getContext("2d");
+    [picture.width, picture.height] = [Math.round(w * ratio), Math.round(h * ratio)];
+    t.setTransform(picture.width / w, 0, 0, picture.height / h, 0, 0);
+    overlays(t, (v) => ((v - state.h) / state.wh + 1) * (w / 2), (v) => (1 - (v - state.v) / state.wv) * (h / 2));
+
+    const P = projection(), W = canvas.clientWidth, H = canvas.clientHeight;
+    const line = (...points) => { c.beginPath(); points.forEach((p) => c.lineTo(...P.at(...p))); c.stroke(); };
+    c.strokeStyle = c.fillStyle = ink;
+    c.lineWidth = 1;
+    // The labels are along the two edges in front
+    const near = P.ca >= 0 ? -1 : 1, side = P.sa >= 0 ? -A : A;
+    for (const [center, half, name, edge] of [
+      [state.h, state.wh, PLANES[state.plane].h, (u, out) => [A * u, near * (1 + out), floor]],
+      [state.v, state.wv, PLANES[state.plane].v, (u, out) => [side + Math.sign(side) * out, u, floor]],
+    ]) {
+      const [a, b] = [P.at(...edge(-1, 0)), P.at(...edge(1, 0))], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (length < 40) continue;
+      const { base, marks, e, title } = labels(center, half, name, Math.max(4, Math.min(7, length / 70)));
+      // Outward on the canvas
+      const [o, f] = [P.at(...edge(0, 0)), P.at(...edge(0, 0.1))], far = Math.hypot(f[0] - o[0], f[1] - o[1]) || 1, d = [(f[0] - o[0]) / far, (f[1] - o[1]) / far];
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      for (const m of marks) {
+        const p = P.at(...edge((base + m - center) / half, 0));
+        c.beginPath();
+        c.moveTo(...p);
+        c.lineTo(p[0] + 5 * d[0], p[1] + 5 * d[1]);
+        c.stroke();
+        c.fillText(tick(m, e), p[0] + 18 * d[0], p[1] + 14 * d[1]);
+      }
+      c.save();
+      const flat = Math.abs(d[0]) > 0.95;
+      c.translate(o[0] + (flat ? 52 : 62) * d[0], Math.min(H - 8, o[1] + 34 * d[1]));
+      if (flat) c.rotate(-Math.PI / 2);
+      c.fillText(title, 0, 0);
+      c.restore();
+    }
+    line([-A, -1, floor], [A, -1, floor], [A, 1, floor], [-A, 1, floor], [-A, -1, floor]);
+    surface.draw(picture, Math.round(W * ratio), Math.round(H * ratio), A, {
+      turn: [P.ca, P.sa], tilt: [P.cb, P.sb], fit: [(2 * P.size) / W, (2 * P.size) / H], middle: P.middle, contours: contours(),
+    });
+    // The canvas of the surface is centered on the middle of the projection
+    c.drawImage(surface.canvas, P.center[0] - W / 2, P.center[1] - H / 2, W, H);
+    // Always visible, at the height of zero
+    const [p, q] = [(-state.h / state.wh) * A, -state.v / state.wv];
+    if (Math.abs(p) <= A && Math.abs(q) <= 1) particle(c, ...P.at(p, q, 0));
   }
 
   // ------------------------------------------- Drawing
@@ -415,8 +658,19 @@ function render({ model, el }) {
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.clearRect(0, 0, W, H);
     c.font = "12px system-ui, sans-serif";
-    const X = (v) => LEFT + ((v - state.h) / state.wh + 1) * (w / 2), Y = (v) => TOP + (1 - (v - state.v) / state.wv) * (h / 2);
+    if (state.solid) drawSolid(c, ink, ratio);
+    else drawMap(c, ink, w, h);
+    c.fillStyle = ink;
+    if (levels) bar(c, W - RIGHT + 14, TOP, 14, h);
+    const q = QUANTITIES[state.quantity], name = q.label.split(", ").at(-1);
+    c.font = "14px system-ui, sans-serif";
+    c.textAlign = "right";
+    c.textBaseline = "alphabetic";
+    c.fillText(q.unit ? `${name}  (${q.unit})` : name, W - 4, TOP - 10);
+  }
 
+  function drawMap(c, ink, w, h) {
+    const X = (v) => LEFT + ((v - state.h) / state.wh + 1) * (w / 2), Y = (v) => TOP + (1 - (v - state.v) / state.wv) * (h / 2);
     c.save();
     c.beginPath();
     c.rect(LEFT, TOP, w, h);
@@ -434,12 +688,6 @@ function render({ model, el }) {
     c.strokeRect(LEFT + 0.5, TOP + 0.5, w, h);
     axis(c, X, state.h, state.wh, PLANES[state.plane].h, true);
     axis(c, Y, state.v, state.wv, PLANES[state.plane].v, false);
-    if (levels) bar(c, W - RIGHT + 14, TOP, 14, h);
-    const q = QUANTITIES[state.quantity], name = q.label.split(", ").at(-1);
-    c.font = "14px system-ui, sans-serif";
-    c.textAlign = "right";
-    c.textBaseline = "alphabetic";
-    c.fillText(q.unit ? `${name}  (${q.unit})` : name, W - 4, TOP - 10);
   }
 
   function overlays(c, X, Y) {
@@ -494,8 +742,9 @@ function render({ model, el }) {
         const lowest = points.at(-1)[1], first = Math.ceil((state.h - state.wh) / full - 1), last = Math.floor((state.h + state.wh - lowest) / full);
         for (let k = Math.max(first, -50); k <= Math.min(last, 50); k++) line(points.map(([x, angle]) => [angle + k * full, x]), [5, 4], "rgba(31,41,51,.8)");
       }
-      if (pointer) {
-        const [h, v] = pointAt(...pointer), [x, y, z] = PLANES[name].at(h, v, 0);
+      const spot = pointer && pointAt(...pointer);
+      if (spot) {
+        const [h, v] = spot, [x, y, z] = PLANES[name].at(h, v, 0);
         if (x > -1) {
           const turned = Math.sqrt(1 - 1 / state.gamma ** 2) * evaluate(x, y, z, state.gamma, "phi").distance, from = place(0, (top ? 0 : full * Math.round(z / full)) - turned);
           line([from, [h, v]], [2, 3], "#1f2933");
@@ -507,37 +756,47 @@ function render({ model, el }) {
         }
       }
     }
-    if (state.offset === 0 || name === "xy") {
-      c.beginPath();
-      c.arc(X(0), Y(0), 4, 0, 7);
-      c.fillStyle = "#1f2933";
-      c.fill();
-      c.strokeStyle = "#fff";
-      c.stroke();
-    }
+    if (!state.solid) particle(c, X(0), Y(0));
   }
 
-  function axis(c, map, center, half, name, horizontal) {
+  function particle(c, x, y) {
+    if (state.offset !== 0 && state.plane !== "xy") return;
+    c.beginPath();
+    c.arc(x, y, 4, 0, 7);
+    c.fillStyle = "#1f2933";
+    c.fill();
+    c.strokeStyle = "#fff";
+    c.lineWidth = 1.2;
+    c.stroke();
+  }
+
+  const tick = (m, e) => String(+(m / 10 ** e).toPrecision(6)).replace("-", "−");
+
+  function labels(center, half, name, count) {
     // Far from the origin the labels are relative to a round number
     let base = 0;
     if (Math.abs(center) > 50 * half) {
       const unit = 10 ** Math.ceil(Math.log10(half * 4));
       base = Math.round(center / unit) * unit;
     }
-    const marks = ticks(center - base - half, center - base + half, horizontal ? Math.max(3, plotWidth() / 90) : 6);
-    const largest = Math.max(...marks.map(Math.abs)), power = Math.floor(Math.log10(largest) + 1e-9);
+    const marks = ticks(center - base - half, center - base + half, count);
+    const largest = Math.max(...marks.map(Math.abs)) || half, power = Math.floor(Math.log10(largest) + 1e-9);
     const e = power >= -2 && power < 3 ? 0 : power;
+    const shift = base ? ` ${base > 0 ? "−" : "+"} ${format(Math.abs(base), 12)}ρ` : "";
+    return { base, marks, e, title: `${name}${shift}  (${e ? `10${superscript(e)} ` : ""}ρ)` };
+  }
+
+  function axis(c, map, center, half, name, horizontal) {
+    const { base, marks, e, title } = labels(center, half, name, horizontal ? Math.max(3, plotWidth() / 90) : 6);
     c.textAlign = horizontal ? "center" : "right";
     c.textBaseline = horizontal ? "top" : "middle";
     for (const m of marks) {
-      const p = map(base + m), text = String(+(m / 10 ** e).toPrecision(6)).replace("-", "−");
+      const p = map(base + m), text = tick(m, e);
       c.beginPath();
       if (horizontal) { c.moveTo(p, TOP + plotHeight()); c.lineTo(p, TOP + plotHeight() + 5); c.fillText(text, p, TOP + plotHeight() + 8); }
       else { c.moveTo(LEFT, p); c.lineTo(LEFT - 5, p); c.fillText(text, LEFT - 8, p); }
       c.stroke();
     }
-    const shift = base ? ` ${base > 0 ? "−" : "+"} ${format(Math.abs(base), 12)}ρ` : "";
-    const title = `${name}${shift}  (${e ? `10${superscript(e)} ` : ""}ρ)`;
     c.save();
     c.font = "13px system-ui, sans-serif";
     c.textAlign = "center";
@@ -583,23 +842,25 @@ function render({ model, el }) {
 
   function report() {
     const q = QUANTITIES[state.quantity], P = PLANES[state.plane];
-    if (!pointer) {
-      out.textContent = "Scroll or pinch to zoom, and drag to move." + (equal() ? "" : " Scroll on an axis to zoom only that axis.");
+    const spot = pointer && pointAt(...pointer);
+    if (!spot) {
+      out.textContent = state.solid ? "Scroll or pinch to zoom, and drag to turn. Hold Shift and drag to move."
+        : "Scroll or pinch to zoom, and drag to move." + (equal() ? "" : " Scroll on an axis to zoom only that axis.");
       return;
     }
-    const [h, v] = pointAt(...pointer), [x, y, z] = P.at(h, v, state.offset);
+    const [h, v] = spot, [x, y, z] = P.at(h, v, state.offset);
     if (!(x > -1)) return void (out.textContent = "");
-    const e = evaluate(x, y, z, state.gamma, q.key);
+    const e = evaluate(x, y, z, state.gamma, q.key), turned = e.angle - 2 * Math.PI * Math.round(z / (2 * Math.PI));
     out.textContent =
       `x = ${format(x)} ρ,  y = ${format(y)} ρ,  z = ${format(z)} ρ:   ${q.label.split(", ").at(-1)} = ${format(e[q.key], 4)} ${q.unit}. ` +
-      `The field was emitted ${format(e.angle - 2 * Math.PI * Math.round(z / (2 * Math.PI)))} rad behind this point, when the particle was ${format(Math.sqrt(1 - 1 / state.gamma ** 2) * e.distance)} ρ behind where it is now.`;
+      `The field was emitted ${format(Math.abs(turned))} rad ${turned < 0 ? "ahead of" : "behind"} this point, when the particle was ${format(Math.sqrt(1 - 1 / state.gamma ** 2) * e.distance)} ρ behind where it is now.`;
   }
 
   // ------------------------------------------- Input
 
   function zoom(factor, px, py) {
-    const [h, v] = pointAt(px, py);
-    const only = equal() ? "" : px < LEFT ? "v" : py > TOP + plotHeight() ? "h" : "";
+    const [h, v] = pointAt(px, py) ?? [state.h, state.v];
+    const only = equal() || state.solid ? "" : px < LEFT ? "v" : py > TOP + plotHeight() ? "h" : "";
     const limit = (w, most) => Math.min(most, Math.max(1e-22, w));
     if (only !== "v") { const w = limit(state.wh * factor, 300); state.h = h + (state.h - h) * (w / state.wh); state.wh = w; }
     if (only !== "h") { const w = limit(state.wv * factor, 300); state.v = v + (state.v - v) * (w / state.wv); state.wv = w; }
@@ -608,7 +869,7 @@ function render({ model, el }) {
   }
 
   const where = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-  const inside = ([px, py]) => px >= LEFT && px <= LEFT + plotWidth() && py >= TOP && py <= TOP + plotHeight();
+  const inside = ([px, py]) => state.solid || px >= LEFT && px <= LEFT + plotWidth() && py >= TOP && py <= TOP + plotHeight();
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     const lines = e.deltaMode === 1 ? 33 : 1;
@@ -620,7 +881,19 @@ function render({ model, el }) {
   for (const name of ["pointerup", "pointercancel"]) canvas.addEventListener(name, (e) => down.delete(e.pointerId));
   canvas.addEventListener("pointermove", (e) => {
     const now = where(e), before = down.get(e.pointerId);
-    if (before && down.size === 1) {
+    if (before && down.size === 1 && state.solid) {
+      const move = [now[0] - before[0], before[1] - now[1]];
+      down.set(e.pointerId, now);
+      if (e.shiftKey) {
+        const { size, ca, sa, sb } = projection(), [right, away] = [move[0] / size, move[1] / size / sb];
+        state.h -= ((right * ca + away * sa) / aspect()) * state.wh;
+        state.v -= (away * ca - right * sa) * state.wv;
+        update();
+      } else {
+        state.turn = (state.turn + 0.4 * move[0]) % 360;
+        state.tilt = Math.max(10, Math.min(90, state.tilt - 0.4 * move[1]));
+      }
+    } else if (before && down.size === 1) {
       state.h -= ((now[0] - before[0]) * 2 * state.wh) / plotWidth();
       state.v += ((now[1] - before[1]) * 2 * state.wv) / plotHeight();
       down.set(e.pointerId, now);
@@ -638,7 +911,7 @@ function render({ model, el }) {
   canvas.addEventListener("pointerleave", () => { pointer = null; draw(); report(); });
   canvas.addEventListener("dblclick", () => view("radiation"));
   canvas.addEventListener("keydown", (e) => {
-    const center = [LEFT + plotWidth() / 2, TOP + plotHeight() / 2];
+    const center = state.solid ? [-1e9, 0] : [LEFT + plotWidth() / 2, TOP + plotHeight() / 2];
     const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
     if (move) { state.h += 0.2 * move[0] * state.wh; state.v += 0.2 * move[1] * state.wv; update(); }
     else if (e.key === "+" || e.key === "=") zoom(0.7, ...center);
@@ -659,6 +932,7 @@ function render({ model, el }) {
   });
   input.plane.addEventListener("change", () => { state.plane = input.plane.value; state.offset = 0; view(state.plane === "top" ? "orbit" : "radiation"); });
   input.light.addEventListener("change", draw);
+  input.solid.addEventListener("change", () => { show(input.solid.checked); draw(); report(); });
   input.equal.addEventListener("change", () => {
     state.equal = input.equal.checked;
     // The field is thinner by gamma along the motion
@@ -672,8 +946,16 @@ function render({ model, el }) {
   find(".views").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (b?.dataset.view) view(b.dataset.view);
-    else if (b) zoom(+b.dataset.zoom, LEFT + plotWidth() / 2, TOP + plotHeight() / 2);
+    else if (b) zoom(+b.dataset.zoom, ...(state.solid ? [-1e9, 0] : [LEFT + plotWidth() / 2, TOP + plotHeight() / 2]));
   });
+
+  function show(solid) {
+    if (solid) surface ??= createSurface();
+    state.solid = solid && Boolean(surface);
+    input.solid.checked = state.solid;
+    if (solid && !surface) input.solid.disabled = true;
+  }
+  show(state.solid);
 
   const resize = () => { canvas.style.height = `${Math.round(Math.min(480, Math.max(300, canvas.clientWidth * 0.62)))}px`; };
   let started = false;
@@ -688,7 +970,7 @@ function render({ model, el }) {
   const theme = new MutationObserver(draw);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   report();
-  return () => { job++; watcher.disconnect(); theme.disconnect(); };
+  return () => { job++; watcher.disconnect(); theme.disconnect(); surface?.remove(); };
 }
 
 export default { render };
