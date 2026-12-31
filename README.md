@@ -66,6 +66,14 @@ Longitudinal wake, largest error at seven points in the bunch, relative to the w
 
 The longitudinal wake needs the finest mesh. Its error comes from the space charge field, so it is a larger fraction of the wake in a weaker bend. At ρ = 25 m, `'Es_IGF'` is off by up to about 10% of the peak on the 65 × 65 × 129 mesh, and 6% on the 129 × 129 × 257 mesh.
 
+## Tests
+
+```bash
+python -m pytest tests
+```
+
+The tests compare the kernels with exact Liénard-Wiechert fields. They compare the wake of a Gaussian bunch with a direct sum of those fields, with the LW3D code, and with the analytic force of Stupakov, [PRAB 25, 014401](https://doi.org/10.1103/PhysRevAccelBeams.25.014401).
+
 
 Also see:
 www.github.com/weiyuanlou/PyCSR2D
