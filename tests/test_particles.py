@@ -205,25 +205,30 @@ def test_gpu_source_is_single_precision():
 
 @pytest.mark.skipif(particles.gpu_name() is None, reason="needs a GPU and MLX")
 @pytest.mark.parametrize("function", [particle_wake, particle_fields])
+@pytest.mark.parametrize("npoint", [7, 40])
 @pytest.mark.parametrize("rho", [1.0, -1.0, 10.0])
 @pytest.mark.parametrize(
     "gamma, spread, atol",
     [(20, 1e-3, 5e-3), (500, 1e-3, 5e-3), (10000, 1e-3, 5e-3), (500, 3, 3e-2)],
 )
-def test_gpu(function, gamma, spread, atol, rho, monkeypatch):
+def test_gpu(function, npoint, gamma, spread, atol, rho, monkeypatch):
     """
     The GPU sum is a separate program, in single precision.
 
     Nearly all of the difference is due to the rounding of the positions, for the particles closest to a point.
     It is larger for particles in all directions, because some of them radiate straight at a point.
+
+    From 32 points on, the threads are in a different order. The 40 points are the same 7 repeated, because the
+    rounding error depends on the points.
     """
     monkeypatch.setattr(particles, "PAIRS", 200_000)  # so that it takes several calls
     source = bunch(100_000, gamma, spread)
     x, y, z = SIGMA * np.random.default_rng(1).normal(size=(3, 7))
-    points = x, y, np.append(z[:6], 0.01)  # the last one is far ahead of the bunch
+    z[6] = 0.01  # far ahead of the bunch
+    points = [np.resize(v, npoint) for v in (x, y, z)]
     cpu, gpu = [
         np.array(function(source, points, gamma, rho, backend=b))
         for b in ("cpu", "gpu")
     ]
-    for a, b in zip(cpu.reshape(-1, 7), gpu.reshape(-1, 7)):
+    for a, b in zip(cpu.reshape(-1, npoint), gpu.reshape(-1, npoint)):
         np.testing.assert_allclose(b, a, rtol=0, atol=atol * abs(a).max())
