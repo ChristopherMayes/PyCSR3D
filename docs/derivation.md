@@ -295,6 +295,18 @@ Horizontal wakefield along a Gaussian bunch at $x = y = 0$ (top), and its differ
 
 [](#fig-wakefield) shows the horizontal wakefield of a Gaussian bunch, computed with the integrated Green function of $\psi_x$. It agrees with the analytic formula of Stupakov, his Eqs. 42 and 43 [@stupakov2022], to within 0.2% of the peak. The formula agrees with a numerical integral of the Liénard-Wiechert fields to within 0.02%, and with the LW3D simulation to within 0.4%. The sum over particles at the 129 positions of the LW3D simulation agrees to within 0.6%. The rms differences of the two from the formula are similar, 0.06% for the sum and 0.09% for LW3D. These comparisons use none of the formulas derived here, and are described in [](validation.md).
 
+:::{figure} figures/wakefield_y.svg
+:label: fig-wakefield-y
+:alt: Two panels over the position along the bunch. In the upper panel the vertical wakefield is a peak slightly ahead of the center of the bunch, and three results lie on top of each other. The force of a straight beam is a symmetric peak that is slightly higher, and lies behind the others. In the lower panel the integrated Green function differs from the integral of the fields by about one percent of the peak, with opposite signs on the two sides of the bunch. The sum over particles scatters by about one percent inside the bunch, and one of its points is at 15 percent.
+:width: 90%
+
+Vertical wakefield along the bunch of [](#fig-wakefield) at $x = 0$ and $y = 1.25\sigma$ (top), and its difference from a numerical integral of the Liénard-Wiechert fields in percent of the peak (bottom). The solid line is the convolution of the charge density with the integrated Green function of $\psi_y$ on the same grid, the circles are the integral, and the crosses are a direct sum of these fields over 624 million randomly distributed particles. Every fifth point of the sum is drawn in the upper panel, and all 129 in the lower panel. The dashed line is the space charge force of a straight beam with the same density.
+:::
+
+[](#fig-wakefield-y) shows the vertical wakefield of the same bunch at a height of $1.25\sigma$, computed with the integrated Green function of $\psi_y$. Its peak is 4.5% of that of the horizontal wakefield. At this energy most of it is the space charge force of a straight beam, which is proportional to $1/\gamma^2$, and the bend shifts it toward the head of the bunch. The integrated Green function agrees with the integral of the Liénard-Wiechert fields to within 1.3% of the peak. The difference has opposite signs on the two sides of the bunch, as it does for the longitudinal wakefield, and is 0.9% with twice as many grid points along the bunch.
+
+The sum over particles shows how grainy this force is. Its median difference from the integral is 0.09% of the peak, but at one of the 129 positions it is 15%, and at the others up to 3.6%. At that position a single particle lies 22 nm from the observation point. The scatter of the horizontal wakefield is similar in size, but that wakefield is 22 times larger.
+
 ## Conclusion
 
 We have derived closed forms for the potentials of the longitudinal field and the two transverse forces of a point charge moving on a circle. They follow from two elliptic integrals and are exact in the energy and in the retarded angle. For a round Gaussian bunch with γ = 500, the horizontal wakefield computed from them agrees with an analytic formula to within 0.2% of its peak, and the potentials replace a numerical integration that was slower and less accurate.
