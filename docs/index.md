@@ -43,12 +43,13 @@ conda activate csr3d
 **How-to guides**
 - [](../examples/compute_wakefield.ipynb), from the charge density on a grid.
 - [](../examples/particle_wake.ipynb), without a grid.
+- [](../examples/steady_state.ipynb), with plots, from the particles of a simulation.
 
-Both are notebooks that can be downloaded and run.
+These are notebooks that can be downloaded and run.
 
 **Reference**
 - [](components.md): what each Green function is, and how to use it in a convolution.
-- [](generated/api.md): the functions of the package.
+- [](generated/api.md): the functions and classes of the package.
 - [](performance.md): the measured speed of the sum over particles on different computers.
 - [](changelog.md)
 

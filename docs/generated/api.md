@@ -6,6 +6,231 @@ title: Python reference
 
 The functions of `csr3d.core` are numba ufuncs, so they take arrays. Their positions are scaled: x/ρ, y/ρ and z/2ρ. In the docstrings, Ref[1] and Ref[X] are the paper of Cai and Ding [@cai2020].
 
+## Forces of a ParticleGroup
+
+Module `csr3d.steady_state`.
+
+(api-steadystatecsr3d)=
+### `SteadyStateCSR3D`
+
+```python
+SteadyStateCSR3D(particles, *, b_field=None, rho=None, mesh_shape=(64, 64, 128), backend=None)
+```
+
+```text
+Three-dimensional CSR forces of a bunch in a bend, in the steady state. They include space charge.
+
+There are two methods, which are independent of each other:
+
+'mesh'      : Convolution of the charge density with integrated Green functions. This is smooth and fast. All
+              particles are assumed to have the average momentum.
+'particles' : Direct sum over the particles, with the momentum of each. This is best on a GPU. The random part of
+              the force is much larger than in a real bunch, because each particle stands for many.
+
+Everything is calculated when it is first needed.
+
+Example:
+    from csr3d import SteadyStateCSR3D
+
+    csr = SteadyStateCSR3D(P, rho=1.0)
+    csr.plot("Fz")
+    csr.plot("Fz", method="both")
+    index, force = csr.sample(1000)
+    P2 = csr.apply(length=0.1)
+
+Parameters
+----------
+particles : ParticleGroup
+    The bunch, moving in any horizontal direction. Particles that are not at the same time are drifted to the
+    average time, and those that are not alive are left out.
+
+b_field : float
+    Magnetic field along y in T. Negative for electrons in a bend with positive rho.
+
+rho : float
+    Bending radius in m of a particle with the average momentum, as an alternative to b_field.
+    If this is positive the bunch turns to the right, seen from above. For motion along z this is toward
+    negative x.
+
+mesh_shape : tuple(int, int, int)
+    Number of mesh points in x, y and z. The mesh contains all of the particles.
+
+backend : str
+    'gpu' or 'cpu' for the sum over particles. Default: the GPU if there is one, otherwise the CPU
+```
+
+(api-steadystatecsr3d-rho)=
+#### `SteadyStateCSR3D.rho`
+
+Property
+
+```text
+Bending radius in m of a particle with the average momentum
+```
+
+(api-steadystatecsr3d-force)=
+#### `SteadyStateCSR3D.force`
+
+```python
+force(method='mesh')
+```
+
+```text
+x, y and z components of the force on each particle in eV/m. Shape (3, n_particle).
+
+The time for method='particles' is proportional to the square of the number of particles.
+```
+
+(api-steadystatecsr3d-force-at)=
+#### `SteadyStateCSR3D.force_at`
+
+```python
+force_at(x, y, z, method='mesh')
+```
+
+```text
+Force in eV/m on test particles with the average momentum of the bunch. Shape (3, ...).
+
+With the mesh this is NaN outside of the mesh.
+```
+
+(api-steadystatecsr3d-sample)=
+#### `SteadyStateCSR3D.sample`
+
+```python
+sample(n=10000, method='particles', seed=0)
+```
+
+```text
+Force of the whole bunch on a random sample of its particles.
+
+For method='particles' the time is proportional to n times the number of particles, so this is practical for
+a bunch that is too large for force(method='particles'). With one particle per electron it shows how much the
+force varies between the electrons, which the mesh does not.
+
+The largest of these forces are from single particles that are very close. They follow a distribution with
+such a long tail that the rms does not converge. Use percentiles instead.
+
+Parameters
+----------
+n : int
+    Number of particles in the sample. If the bunch has fewer, all of them are used.
+
+method : str
+    'particles' or 'mesh'. The sample is the same for both.
+
+seed : int
+    For another sample
+
+Returns
+-------
+index : array of int
+    Indices of the sample, for the arrays in the attribute particles
+
+force : array
+    x, y and z components in eV/m. Shape (3, len(index)).
+```
+
+(api-steadystatecsr3d-fields-at)=
+#### `SteadyStateCSR3D.fields_at`
+
+```python
+fields_at(x, y, z)
+```
+
+```text
+E in V/m and B in T of the bunch, each with the shape (3, ...), from the sum over particles
+```
+
+(api-steadystatecsr3d-apply)=
+#### `SteadyStateCSR3D.apply`
+
+```python
+apply(length, method='mesh')
+```
+
+```text
+A new ParticleGroup, with the momenta changed by the force over a length along the bend in m.
+
+Only the momenta are changed. The particles are not moved or bent, and the force is assumed to be constant.
+Use the mesh for this. In the sum over particles the force between two that are very close is large, but only
+until they have moved apart, and the assumption of a constant force makes the kick much too large.
+```
+
+(api-steadystatecsr3d-plot)=
+#### `SteadyStateCSR3D.plot`
+
+```python
+plot(key='Fz', x='z', *, method='mesh', n=10000, ylim=None, ax=None, return_figure=False)
+```
+
+```text
+Plot the force on the particles of the bunch, and the density of the bunch in gray.
+
+Parameters
+----------
+key : str
+    'Fx', 'Fy' or 'Fz'
+
+x : str
+    Key of the ParticleGroup for the horizontal axis
+
+method : str
+    'mesh', 'particles', or 'both' to compare them
+
+n : int
+    Largest number of particles to plot. They are chosen at random.
+
+ylim : tuple
+    Limits in eV/m. Default: without the few particles that are very close to another one
+
+ax : matplotlib Axes
+    Default: a new figure
+
+return_figure : bool
+```
+
+(api-steadystatecsr3d-plot-map)=
+#### `SteadyStateCSR3D.plot_map`
+
+```python
+plot_map(key='Fz', plane='zx', *, x=None, y=None, z=None, method='mesh', n=101, sigmas=4, ax=None, return_figure=False)
+```
+
+```text
+Plot a map of the force in any plane, on test particles with the average momentum of the bunch.
+
+Examples:
+    csr.plot_map("Fx")                                # through the center of the bunch
+    csr.plot_map("Fy", "zx", y=20e-6)                 # 20 um above the axis
+    csr.plot_map("Fz", "xy", z=-30e-6)                # across the tail
+    csr.plot_map("Fx", [(0, 0, 1), (1, 1, 0)])        # tilted by 45 degrees
+
+Parameters
+----------
+key : str
+    'Fx', 'Fy' or 'Fz'
+
+plane : str or pair of vectors
+    The horizontal and the vertical axis of the map, such as 'zx' or 'xy'. For a tilted plane give the x, y and
+    z components of two perpendicular directions. They do not have to be normalized.
+
+x, y, z : float
+    Center of the map in m, which the plane goes through. Default: the average position of the bunch
+
+method : str
+    'mesh' or 'particles'
+
+n : int
+    Number of points along each axis
+
+sigmas : float
+    Half of the width of the map, in rms sizes of the bunch along each axis
+
+ax, return_figure
+    As for plot
+```
+
 ## Green functions on a mesh
 
 Module `csr3d.wake`.

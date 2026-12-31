@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # The public functions, in the order of the page
 MODULES = [
+    ("csr3d.steady_state", "Forces of a ParticleGroup", ["SteadyStateCSR3D"]),
     ("csr3d.wake", "Green functions on a mesh", ["green_mesh", "IGF_z"]),
     (
         "csr3d.particles",
@@ -43,6 +44,35 @@ MODULES = [
 ]
 
 
+def entry(name, node, level=3, owner=None):
+    """Heading, signature and docstring of a function, method or property, or of a class with its public methods"""
+    full = f"{owner}.{name}" if owner else name
+    label = full.replace("_", "-").replace(".", "-").lower()
+    out = [f"(api-{label})=", f"{'#' * level} `{full}`", ""]
+    methods = []
+    if isinstance(node, ast.ClassDef):
+        methods = [n for n in node.body if isinstance(n, ast.FunctionDef)]
+        signature = arguments(next(n for n in methods if n.name == "__init__"))
+        methods = [n for n in methods if not n.name.startswith("_")]
+    else:
+        signature = arguments(node) if owner else ast.unparse(node.args)
+    if any(getattr(d, "id", "") == "property" for d in node.decorator_list):
+        out += ["Property", ""]
+    else:
+        out += ["```python", f"{name}({signature})", "```", ""]
+    doc = inspect.cleandoc(ast.get_docstring(node) or "")
+    if doc:
+        out += ["```text", *[line.rstrip() for line in doc.splitlines()], "```", ""]
+    for method in methods:
+        out += entry(method.name, method, level + 1, name)
+    return out
+
+
+def arguments(method):
+    """The arguments of a method without self"""
+    return ast.unparse(method.args).removeprefix("self").removeprefix(", ")
+
+
 def main():
     out = [
         "---",
@@ -57,31 +87,14 @@ def main():
     ]
     for module, title, names in MODULES:
         path = ROOT / (module.replace(".", "/") + ".py")
-        functions = {
+        nodes = {
             n.name: n
             for n in ast.parse(path.read_text()).body
-            if isinstance(n, ast.FunctionDef)
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef))
         }
         out += [f"## {title}", "", f"Module `{module}`.", ""]
         for name in names:
-            node = functions[name]
-            doc = inspect.cleandoc(ast.get_docstring(node) or "")
-            out += [
-                f"(api-{name.replace('_', '-').lower()})=",
-                f"### `{name}`",
-                "",
-                "```python",
-                f"{name}({ast.unparse(node.args)})",
-                "```",
-                "",
-            ]
-            if doc:
-                out += [
-                    "```text",
-                    *[line.rstrip() for line in doc.splitlines()],
-                    "```",
-                    "",
-                ]
+            out += entry(name, nodes[name])
     target = ROOT / "docs" / "generated" / "api.md"
     target.parent.mkdir(exist_ok=True)
     target.write_text("\n".join(out).rstrip() + "\n")

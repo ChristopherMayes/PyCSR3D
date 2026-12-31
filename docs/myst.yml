@@ -14,6 +14,7 @@ project:
       children:
         - file: ../examples/compute_wakefield.ipynb
         - file: ../examples/particle_wake.ipynb
+        - file: ../examples/steady_state.ipynb
     - title: Reference
       children:
         - file: components.md
