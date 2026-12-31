@@ -4,3 +4,5 @@
 | Intel(R) Core(TM) Ultra 9 285K, 24 threads | 0.16 | 0.14 | 0.11 | Linux (WSL) | 2c62b45 | 2026-12-31 |
 | Apple M3 Max (metal) | 13 | 13 | 6.4 | macOS 27.0.1 | c98c94e | 2026-12-31 |
 | Apple M3 Max, 16 threads | 0.067 | 0.063 | 0.056 | macOS 27.0.1 | c98c94e | 2026-12-31 |
+| NVIDIA A100-SXM4-40GB (cuda) | 17 | 16 | 2.5 | Linux | a83487a | 2026-12-31 |
+| AMD EPYC 7763 64-Core Processor, 128 threads | 0.15 | 0.14 | 0.11 | Linux | a83487a | 2026-12-31 |
