@@ -1,6 +1,8 @@
 ---
 title: Exact potentials for the 3D steady-state CSR wakefield
 short_title: Exact potentials
+authors:
+  - name: Christopher Mayes
 # In the PDF, MyST drops the LaTeX environment `gathered` without a warning. Use `aligned`.
 exports:
   - id: pdf
