@@ -44,7 +44,7 @@ jobs:
           python docs/generate_api.py
           git diff --exit-code -- docs/generated
 
-      # The notebooks are shown with their stored outputs, so nothing here runs csr3d.
+      # The notebook is shown with its stored outputs, so nothing here runs csr3d.
       # BASE_URL is the path that GitHub Pages serves this repository under.
       - name: Build the documentation
         working-directory: docs

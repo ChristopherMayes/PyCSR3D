@@ -22,8 +22,7 @@ The integrated Green functions are exact, and require no numerical integration.
 
 **https://christophermayes.github.io/PyCSR3D/**
 
-- [Computing a wakefield](https://christophermayes.github.io/PyCSR3D/wakes)
-- [Transverse forces](https://christophermayes.github.io/PyCSR3D/forces)
+- [How to compute a wakefield](https://christophermayes.github.io/PyCSR3D/compute-wakefield)
 - [Derivation of the potentials](https://christophermayes.github.io/PyCSR3D/derivation)
 
 The source of the documentation is in [docs](docs). It is built using [mystmd](https://mystmd.org), by running `myst start` in that directory.

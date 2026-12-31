@@ -30,16 +30,8 @@ The test bunch is parameter set A of Mayes [@mayes2021]: a spherically symmetric
 :::
 
 
-The horizontal wakefield along the bunch also agrees with the particle code LW3D to within 1% of its peak, for γ = 500. This is an independent check, because LW3D computes the fields of individual particles without smoothing.
+The horizontal wakefield along the bunch also agrees with the LW3D simulation of Mayes [@mayes2021, Fig. 6] to within 1% of its peak, for γ = 500. This is an independent check, because LW3D sums the Liénard-Wiechert fields of the individual particles without smoothing. The simulation used 624 million particles, which is the number of electrons in a bunch with a charge of 100 pC.
 
-The longitudinal and vertical wakefields are compared with the direct sum only. At $z = 0$ they agree to within 0.5%, but the errors of the longitudinal wakefield are larger elsewhere, as described in [](#sec-igf).
+The longitudinal and vertical wakefields are compared with the direct sum only. At $z = 0$ they agree to within 0.5%, but the errors of the longitudinal wakefield are larger elsewhere, as described in [](igf.md).
 
-## Running the tests
-
-All of these comparisons are in the test suite, which takes about half a minute:
-
-```bash
-python -m pytest tests
-```
-
-The comparison with the fields of a point charge requires mpmath, and the computer algebra requires sympy.
+All of these comparisons are repeated by the test suite of the package.

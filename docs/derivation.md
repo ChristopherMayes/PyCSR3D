@@ -70,7 +70,17 @@ E_s &= \frac{e}{4\pi\epsilon_0\rho^2}\,\frac{\beta^2}{2}\frac{\partial\psi_s}{\p
 \end{aligned}
 ```
 
-where $e$ is the charge of the source. The potentials are dimensionless. The factor $1 + x$ is the curvature factor. The position $s$ of a particle with speed $\beta c$ advances at the rate $\beta c/(1+x)$, so the change of its momentum per unit $s$ is larger than the force by this factor. This is shown by Stupakov in his Eqs. A10 and A18 [@stupakov2022]. The factor changes the force only by the order of $x$. What is important is that it multiplies the electric and the magnetic term equally, because the two nearly cancel. The same factor applies to the longitudinal field. It is left out of $\psi_s$ here, and can be restored by multiplying $\psi_s$ by $1 + x$.
+where $e$ is the charge of the source. The potentials are dimensionless.
+
+The factor $1 + x$ is the curvature factor, and is due to the use of $s$ as the independent variable. [](#fig-curvature) shows that a particle at a larger radius takes longer to reach the same $s$. For a particle with speed $\beta c$ the position $s$ advances at the rate $\beta c/(1+x)$, so the change of its momentum per unit $s$ is larger than the force by this factor. This is shown by Stupakov in his Eqs. A10 and A18 [@stupakov2022]. The factor changes the force only by the order of $x$. What is important is that it multiplies the electric and the magnetic term equally, because the two nearly cancel. The same factor applies to the longitudinal field. It is left out of $\psi_s$ here, and can be restored by multiplying $\psi_s$ by $1 + x$.
+
+:::{figure} figures/curvature.svg
+:label: fig-curvature
+:alt: Two concentric arcs that start on the same radius. The particle on the inner arc, the reference orbit, has reached the next radius. The particle on the outer arc has moved the same distance, and has not reached that radius yet.
+:width: 80%
+
+Two particles with the same speed that start at the same position $s$, on the reference orbit (red) and at a distance $x$ outside of it (blue). The open circles are the particles at the start, and the solid dots are the same particles at a later time. Both have moved the same distance, but the outer particle has not yet reached the same $s$. The figure is drawn to scale for $x = 0.3$, which is far larger than in a real bunch.
+:::
 
 It is useful to define
 
@@ -230,7 +240,7 @@ $$ (eq-wake)
 
 where $Q$ is the charge of the bunch, $\lambda(x', y', z')$ is its density normalized to one, and ψ is one of the three potentials. Here the positions are lengths, and $W$ is the corresponding field or force per unit charge in V/m. The force on a particle is $eW$, and $eQ/4\pi\epsilon_0 = N r_c m c^2$ for a bunch of $N$ particles, which is the form used by Mayes [@mayes2021]. Equation [](#eq-wake) assumes that the bunch is small compared to the bending radius, because it treats every source particle as if it were on the same circle.
 
-In a discrete convolution the force is integrated over each grid cell instead. The integral over a cell along the bunch is exactly the difference of the potential between its two ends, so this integrated Green function requires no numerical integration along the bunch. This is described in [](#sec-igf).
+In a discrete convolution the force is integrated over each grid cell instead. The integral over a cell along the bunch is exactly the difference of the potential between its two ends, so this integrated Green function requires no numerical integration along the bunch. This is described in [](igf.md).
 
 Two points require care. The first is that the transverse potentials grow as $1/r$ close to the line $x = y = 0$, due to the space charge force. This term is odd in $x$ and $y$, and is therefore integrable. On a grid we take the value on this line to be the average of the potential at $x = \pm\Delta x/2$, where $\Delta x$ is the grid spacing. The second is that the retarded angle α must be found from ξ. For this we use the solution of Cai and Ding, which expands the condition to fourth order in α [@cai2020]. The potentials themselves are exact in α.
 
@@ -239,10 +249,10 @@ Two points require care. The first is that the transverse potentials grow as $1/
 :alt: Two panels over the position along the bunch. In the upper panel the wakefield is a peak near the center of the bunch that falls off more slowly toward the tail, and the four results lie on top of each other. In the lower panel their differences are all smaller than 0.2 percent of the peak.
 :width: 90%
 
-Horizontal wakefield along a Gaussian bunch at $x = y = 0$ (top), and its difference from the analytic formula of Stupakov in percent of the peak (bottom). The bunch is spherically symmetric with an rms size of $\sigma$ = 10 μm, the bending radius is 1 m, and γ = 500. The solid line is the convolution of the charge density with the integrated Green function of $\psi_x$, on a grid of 65 × 65 × 129 points that covers $\pm 5\sigma$ in each dimension. The dashed line is the formula of Stupakov for $\gamma = \infty$, his Eqs. 42 and 43, the circles are a direct sum of the Liénard-Wiechert fields, and the diamonds are every fifth point from the particle code LW3D. The difference of the solid line is due to the finite size of the grid cells.
+Horizontal wakefield along a Gaussian bunch at $x = y = 0$ (top), and its difference from the analytic formula of Stupakov in percent of the peak (bottom). The bunch is spherically symmetric with an rms size of $\sigma$ = 10 μm, the bending radius is 1 m, and γ = 500. The solid line is the convolution of the charge density with the integrated Green function of $\psi_x$, on a grid of 65 × 65 × 129 points that covers $\pm 5\sigma$ in each dimension. The dashed line is the formula of Stupakov for $\gamma = \infty$, his Eqs. 42 and 43, the circles are a direct sum of the Liénard-Wiechert fields, and the diamonds are every fifth point of the LW3D simulation in Fig. 6 of Mayes [@mayes2021], which used 624 million particles. The difference of the solid line is due to the finite size of the grid cells.
 :::
 
-[](#fig-wakefield) shows the horizontal wakefield of a Gaussian bunch computed in this way. It agrees with the analytic formula of Stupakov, his Eqs. 42 and 43 [@stupakov2022], to within 0.2% of the peak. The formula agrees with a direct sum of the Liénard-Wiechert fields to within 0.02%, and with the particle code LW3D to within 0.4%. These comparisons use none of the formulas derived here, and are described in [](validation.md).
+[](#fig-wakefield) shows the horizontal wakefield of a Gaussian bunch computed in this way. It agrees with the analytic formula of Stupakov, his Eqs. 42 and 43 [@stupakov2022], to within 0.2% of the peak. The formula agrees with a direct sum of the Liénard-Wiechert fields to within 0.02%, and with the LW3D simulation to within 0.4%. These comparisons use none of the formulas derived here, and are described in [](validation.md).
 
 ## Summary
 

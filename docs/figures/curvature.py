@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Draw the figure of docs/forces.md.
+Draw the figure of the curvature factor in docs/derivation.md.
 
   python docs/figures/curvature.py [--out docs/figures] [--suffix .png]
 

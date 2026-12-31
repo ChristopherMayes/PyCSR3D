@@ -12,16 +12,19 @@ project:
     - references.bib
   toc:
     - file: index.md
-    - file: wakes.md
-    - file: forces.md
-    - file: derivation.md
-    - file: validation.md
-    - title: Notebooks
+    - title: How-to guide
       children:
-        - file: ../examples/wake.ipynb
-        - file: ../examples/potentials.ipynb
-    - file: generated/api.md
-    - file: changelog.md
+        - file: ../examples/compute_wakefield.ipynb
+    - title: Reference
+      children:
+        - file: components.md
+        - file: generated/api.md
+        - file: changelog.md
+    - title: Explanation
+      children:
+        - file: igf.md
+        - file: derivation.md
+        - file: validation.md
 site:
   template: book-theme
   options:
