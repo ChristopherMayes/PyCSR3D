@@ -27,3 +27,31 @@ python benchmarks/particles.py --save
 ```
 
 This takes less than a minute on most computers, and adds a row for the GPU and one for the CPU to `docs/performance_results.md`, which is the table above. Commit this file to keep the result. Without `--save` the results are only printed.
+
+(sec-perlmutter)=
+## Perlmutter
+
+On a login node of Perlmutter at NERSC, install the package in a virtual environment:
+
+```bash
+module load python
+python -m venv $SCRATCH/pycsr3d-venv
+source $SCRATCH/pycsr3d-venv/bin/activate
+cd $SCRATCH
+git clone https://github.com/ChristopherMayes/PyCSR3D
+cd PyCSR3D
+pip install --no-cache-dir -e ".[dev,gpu]"
+```
+
+Then request one GPU, with your account instead of `mXXXX`, and run the tests and the benchmark:
+
+```bash
+salloc -A mXXXX -C gpu -q shared_interactive --gpus 1 -n 1 -c 32 -t 00:30:00
+module load python
+source $SCRATCH/pycsr3d-venv/bin/activate
+cd $SCRATCH/PyCSR3D
+python -m pytest -v tests/test_particles.py
+python benchmarks/particles.py
+```
+
+If the tests named `test_gpu` are skipped, the GPU was not found. The sum uses only one GPU, also if there are more.

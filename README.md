@@ -51,6 +51,8 @@ To use a GPU for the sum over particles, install the optional dependencies as we
 pip install "PyCSR3D[gpu] @ git+https://github.com/ChristopherMayes/PyCSR3D"
 ```
 
+On Linux this needs glibc 2.35 or later, which `ldd --version` shows.
+
 To develop the package or run the notebooks, clone this repository and use the conda environment:
 
 ```bash

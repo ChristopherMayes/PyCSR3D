@@ -27,6 +27,8 @@ This requires Python 3.11 or later. The sum over particles can use an Apple GPU,
 pip install "PyCSR3D[gpu] @ git+https://github.com/ChristopherMayes/PyCSR3D"
 ```
 
+On Linux this needs glibc 2.35 or later, which `ldd --version` shows. There are [instructions for Perlmutter](#sec-perlmutter) at NERSC.
+
 To run the notebooks as well, clone the repository and create the conda environment, which also contains Jupyter and Matplotlib:
 
 ```bash
