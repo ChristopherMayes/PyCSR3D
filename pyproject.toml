@@ -37,7 +37,7 @@ version_file = "csr3d/_version.py"
 testpaths = ["tests"]
 
 [tool.ruff]
-extend-exclude = ["*.ipynb"]
+extend-exclude = ["*.ipynb", "*.md"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
