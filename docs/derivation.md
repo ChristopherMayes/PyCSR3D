@@ -1,11 +1,7 @@
 ---
 title: Exact potentials for the 3D steady-state CSR wakefield
 short_title: Exact potentials
-abstract: |
-  The wakefield of a bunch moving on a circle can be computed by convolving its charge density with the field of a point charge. This field is strongly peaked near the charge, and is therefore difficult to use directly on a grid. Here we derive potentials whose derivatives along the bunch are the longitudinal field and the two transverse forces of a point charge, with the curvature factor on the complete Lorentz force. The potentials are closed forms in terms of incomplete elliptic integrals. They include radiation and space charge, and make no approximation in the energy or in the retarded angle.
 ---
-
-## Introduction
 
 Coherent synchrotron radiation (CSR) is an important and often detrimental effect in particle accelerators. In the steady state, when a bunch has been in a bend for long enough, the force between two particles does not depend on time. For a bunch that is small compared to the bending radius it depends only on their relative position, and the wakefield can be computed by a convolution.
 
@@ -13,7 +9,7 @@ In 2017 Cai developed a two-dimensional steady-state model without approximation
 
 In 2021 Mayes used the Lorentz force with the curvature factor to compute the transverse wakefields [@mayes2021]. A potential was not available for this force, so it was integrated numerically over the grid cells near the origin. This is slow, and limits the accuracy on a coarse grid.
 
-Here we derive the potentials for the longitudinal field and for these transverse forces. The derivation starts from the Liénard-Wiechert potentials and requires only two integrals, both of which are elliptic.
+Here we derive the potentials for the longitudinal field and for these transverse forces. They are closed forms in terms of incomplete elliptic integrals. They include radiation and space charge, and make no approximation in the energy or in the retarded angle. The derivation starts from the Liénard-Wiechert potentials and requires only two integrals, both of which are elliptic.
 
 ## Geometry
 
@@ -40,7 +36,7 @@ While the field travels this distance, the source moves along the arc $\beta\kap
 ```{math}
 :enumerated: false
 
-\xi = \alpha - \frac{\beta\kappa}{2}, \qquad D = \kappa - \beta q \sin 2\alpha, \qquad d\xi = \frac{D}{\kappa}\, d\alpha \quad \text{at fixed } x, y.
+\xi = \alpha - \frac{\beta\kappa}{2}, \qquad D = \kappa - \beta q \sin 2\alpha, \qquad d\xi = \frac{D}{\kappa}\, d\alpha \quad \text{at fixed } x, y,
 ```
 
 in which $D$ is the factor that appears in the denominator of the Liénard-Wiechert potentials.
@@ -52,9 +48,11 @@ We define the potentials $\psi_s$, $\psi_x$ and $\psi_y$ by
 ```{math}
 :enumerated: false
 
-E_s = \frac{\beta^2}{2}\frac{\partial\psi_s}{\partial\xi}, \qquad
-(1+x)(E_x - \beta B_y) = \frac{\beta^2}{2}\frac{\partial\psi_x}{\partial\xi}, \qquad
-(1+x)(E_y + \beta B_x) = \frac{\beta^2}{2}\frac{\partial\psi_y}{\partial\xi}.
+\begin{aligned}
+E_s &= \frac{\beta^2}{2}\frac{\partial\psi_s}{\partial\xi}, \\[4pt]
+(1+x)(E_x - \beta B_y) &= \frac{\beta^2}{2}\frac{\partial\psi_x}{\partial\xi}, \\[4pt]
+(1+x)(E_y + \beta B_x) &= \frac{\beta^2}{2}\frac{\partial\psi_y}{\partial\xi}.
+\end{aligned}
 ```
 
 It is useful to define
@@ -64,7 +62,7 @@ It is useful to define
 
 \begin{gathered}
 r^2 = x^2 + y^2, \qquad m = -\frac{4q}{r^2}, \qquad d = r^2 + 4q, \\
-u_\pm = q^2 - 1 \pm y^2, \qquad g = 2q - \beta^2 a.
+u_\pm = q^2 - 1 \pm y^2, \qquad g = 2q - \beta^2 a,
 \end{gathered}
 ```
 
@@ -215,6 +213,10 @@ We have derived closed forms for the potentials of the longitudinal field and th
 
 The potentials are for the steady state only. They do not describe the entrance to and exit from a bend, or the shielding by a vacuum chamber.
 
+## Acknowledgments
+
+The closed forms for $\psi_x$ and $\psi_y$ and the derivation given here were found by Claude [@anthropic2026], an AI model, working with the author in Claude Code. The models were Claude Fable 5.2 and Claude Opus 5.6. The results do not rely on the model, because they are verified against the exact fields of a point charge and by computer algebra, as described in [](validation.md).
+
 (sec-derivatives)=
 ## Appendix: Derivatives at fixed ξ
 
@@ -247,15 +249,21 @@ with $1 - m = d/r^2$. The terms with $F$ and $E$ in Eqs. [](#eq-psi-x) and [](#e
 (sec-cai-ding)=
 ## Appendix: Relation to the potentials of Cai and Ding
 
-The longitudinal potential is the same as that of Cai and Ding [@cai2020]. Their transverse potentials are for the forces $E_x - \beta q B_y$ and $E_y + \beta q B_x$, which apply to an observation particle that has the same angular velocity as the source. The same derivation gives these potentials by using
+The longitudinal potential is the same as that of Cai and Ding [@cai2020]. Their transverse potentials are for the forces $E_x - \beta q B_y$ and $E_y + \beta q B_x$, in which the curvature factor multiplies the magnetic term only. These forces are incorrect for the wakefield of a bunch, because they apply to an observation particle that has the same angular velocity as the source, and the particles in a bunch have the same speed instead. The transverse potentials of Cai and Ding should therefore not be used to compute a wakefield. The correct forces are described in [](forces.md).
+
+The potentials of Cai and Ding are related to those above. The same derivation gives them by using
 
 ```{math}
 :enumerated: false
 
-W \equiv \int (\phi - \beta q A_s)\, d\xi = V - x\,U, \qquad \Psi_x = -\frac{2}{\beta^2}\frac{\partial W}{\partial x}, \qquad \Psi_y = -\frac{2}{\beta^2}\frac{\partial W}{\partial y}
+\begin{aligned}
+W &\equiv \int (\phi - \beta q A_s)\, d\xi = V - x\,U, \\[4pt]
+\Psi_x &= -\frac{2}{\beta^2}\frac{\partial W}{\partial x}, \\[4pt]
+\Psi_y &= -\frac{2}{\beta^2}\frac{\partial W}{\partial y}
+\end{aligned}
 ```
 
-in place of the expressions above. These are Eqs. 24 and 25 of Cai and Ding, together with the space charge terms in Eq. B7.
+in place of Eqs. [](#eq-psi-y-from-v) and [](#eq-psi-x-from-v). These are Eqs. 24 and 25 of Cai and Ding, together with the space charge terms in Eq. B7.
 
 :::{note}
 For a numerical comparison, the last term of $\Psi_y$ in Eq. B7 should have a minus sign. The constant $1/\beta q$ in $\Psi_x$ has no effect on the force.
