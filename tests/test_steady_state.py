@@ -120,6 +120,25 @@ def test_particle_method(P):
         csr.force("magic")
 
 
+def test_sample(P):
+    """The force of the whole bunch on some of its particles, without that of a particle on itself"""
+    csr = SteadyStateCSR3D(P, rho=1.0)
+    index, force = csr.sample(20)
+    assert len(set(index)) == 20 and "particles" not in csr._forces
+    # The order of the sum is different on a GPU, so the rounding error is too
+    expected = csr.force("particles")[:, index]
+    np.testing.assert_allclose(force, expected, rtol=0, atol=1e-5 * abs(expected).max())
+    same, mesh = csr.sample(20, "mesh")
+    np.testing.assert_array_equal(same, index)
+    np.testing.assert_array_equal(mesh, csr.force()[:, index])
+    assert set(csr.sample(20, seed=1)[0]) != set(index)
+    index, force = csr.sample()
+    np.testing.assert_array_equal(index, np.arange(P.n_particle))
+    np.testing.assert_array_equal(force, csr.force("particles"))
+    with pytest.raises(ValueError):
+        csr.sample(20, "both")
+
+
 def test_apply(P):
     """Only the momenta change, by force times time, and not those of the original"""
     csr = SteadyStateCSR3D(P, rho=1.0)

@@ -31,6 +31,7 @@ class SteadyStateCSR3D:
         csr = SteadyStateCSR3D(P, rho=1.0)
         csr.plot("Fx")
         csr.plot("Fx", method="both")
+        index, force = csr.sample(1000)
         P2 = csr.apply(length=0.1)
 
     Parameters
@@ -127,6 +128,54 @@ class SteadyStateCSR3D:
         test = x, y, z, *[P.avg(k) for k in COORDINATES[3:]]
         return particle_force(P, test, self.b_field, backend=self.backend)
 
+    def sample(self, n=10_000, method="particles", seed=0):
+        """
+        Force of the whole bunch on a random sample of its particles.
+
+        For method='particles' the time is proportional to n times the number of particles, so this is practical for
+        a bunch that is too large for force(method='particles'). With one particle per electron it shows how much the
+        force varies between the electrons, which the mesh does not.
+
+        The largest of these forces are from single particles that are very close. They follow a distribution with
+        such a long tail that the rms does not converge. Use percentiles instead.
+
+        Parameters
+        ----------
+        n : int
+            Number of particles in the sample. If the bunch has fewer, all of them are used.
+
+        method : str
+            'particles' or 'mesh'. The sample is the same for both.
+
+        seed : int
+            For another sample
+
+        Returns
+        -------
+        index : array of int
+            Indices of the sample, for the arrays in the attribute particles
+
+        force : array
+            x, y and z components in eV/m. Shape (3, len(index)).
+        """
+        _check_method(method)
+        P = self.particles
+        if self._sample is None or self._sample[0] != (n, seed):
+            index = np.arange(P.n_particle)
+            if P.n_particle > n:
+                index = np.random.default_rng(seed).choice(index, n, replace=False)
+            self._sample = (n, seed), index, {}
+        _, index, forces = self._sample
+        if method not in forces:
+            if method == "mesh" or method in self._forces or P.n_particle <= n:
+                forces[method] = self.force(method)[:, index]
+            else:
+                test = [P[k][index] for k in COORDINATES]
+                forces[method] = particle_force(
+                    P, test, self.b_field, backend=self.backend
+                )
+        return index, forces[method]
+
     def fields_at(self, x, y, z):
         """E in V/m and B in T of the bunch, each with the shape (3, ...), from the sum over particles"""
         return particle_fields(
@@ -138,8 +187,8 @@ class SteadyStateCSR3D:
         A new ParticleGroup, with the momenta changed by the force over a length along the bend in m.
 
         Only the momenta are changed. The particles are not moved or bent, and the force is assumed to be constant.
-        Use the mesh for this, because the noise of the sum over particles would increase the energy spread and
-        the emittance.
+        Use the mesh for this. In the sum over particles the force between two that are very close is large, but only
+        until they have moved apart, and the assumption of a constant force makes the kick much too large.
         """
         P = self.particles.copy()
         kick = self.force(method) * length / P.avg("beta")
@@ -193,28 +242,6 @@ class SteadyStateCSR3D:
     # ----------------------------------------------
     # Plots
 
-    def _sampled(self, method, n):
-        """Indices of at most n random particles, and the force on them"""
-        P = self.particles
-        if self._sample is None or self._sample[0] != n:
-            index = np.arange(P.n_particle)
-            if P.n_particle > n:
-                index = np.random.default_rng(0).choice(index, n, replace=False)
-            self._sample = n, index, {}
-        _, index, forces = self._sample
-        if method not in forces:
-            if (
-                method == "particles"
-                and P.n_particle > n
-                and method not in self._forces
-            ):
-                test = [P[k][index] for k in COORDINATES]
-                force = particle_force(P, test, self.b_field, backend=self.backend)
-            else:
-                force = self.force(method)[:, index]
-            forces[method] = force
-        return index, forces[method]
-
     def plot(
         self,
         key="Fz",
@@ -258,7 +285,7 @@ class SteadyStateCSR3D:
         P = self.particles
         forces = {}
         for m in methods:
-            index, force = self._sampled(m, n)
+            index, force = self.sample(n, m)
             forces[m] = force[KEYS.index(key)]
         if ylim is None:
             low, high = np.percentile(list(forces.values()), [0.5, 99.5])
