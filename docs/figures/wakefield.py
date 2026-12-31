@@ -7,7 +7,8 @@ Draw the comparison of the horizontal wakefield in docs/derivation.md. Needs csr
 It sums over 624 million particles. This takes less than a minute on a GPU, and several minutes on a CPU.
 
     wakefield.svg   Wx along a Gaussian bunch at x = y = 0, from the integrated Green function, the analytic formula
-                    of Stupakov, the integral of the fields, a sum over particles, and LW3D
+                    of Stupakov, the integral of the fields, and LW3D and a sum over particles at the
+                    same positions and with the same number of particles
 
 The reference calculations are those of the tests, so that the figure and the tests cannot differ.
 The script is run by hand and the image it writes is committed.
@@ -87,11 +88,10 @@ def main():
     formula = np.array([eq42(0.0, z * SIGMA) for z in z_formula]) * SIGMA
     z_direct = np.linspace(-3.75, 3.75, 13)
     direct = np.array([direct_force(0.0, 0.0, z * SIGMA)[0] for z in z_direct]) * SIGMA
-    z_particles = np.linspace(-4.75, 4.75, 39)
-    summed = particle_sum(z_particles * SIGMA, SIGMA, GAMMA) * SIGMA
-    # every fifth point
-    z_lw3d, lw3d = np.loadtxt(args.tests / "lw3d_wx.txt", unpack=True)[:, 1::5]
+    z_lw3d, lw3d = np.loadtxt(args.tests / "lw3d_wx.txt", unpack=True)
+    summed = particle_sum(z_lw3d, SIGMA, GAMMA) * SIGMA
     z_lw3d, lw3d = z_lw3d / SIGMA, lw3d * SIGMA
+    shown = slice(1, None, 5)  # every fifth point is drawn
 
     def difference(z, values):
         """From the formula, in percent of its peak"""
@@ -103,8 +103,8 @@ def main():
     top.plot(z_formula, formula, label="formula of Stupakov", **DASHED)
     top.plot(z_igf, igf, label="integrated Green function", **SOLID)
     top.plot(z_direct, direct, label="integral of the fields", **CIRCLES)
-    top.plot(z_particles, summed, label="sum over particles", **CROSSES)
-    top.plot(z_lw3d, lw3d, label="LW3D", **DIAMONDS)
+    top.plot(z_lw3d[shown], summed[shown], label="sum over particles", **CROSSES)
+    top.plot(z_lw3d[shown], lw3d[shown], label="LW3D", **DIAMONDS)
     top.set_ylabel(r"$W_x$  $(Q/4\pi\epsilon_0\rho\sigma)$")
     top.set_ylim(-0.05, 3.3)
     top.legend(
@@ -123,11 +123,11 @@ def main():
 
     bottom.axhline(0, **DASHED)
     bottom.plot(z_igf, difference(z_igf, igf), **SOLID)
-    bottom.plot(z_lw3d, difference(z_lw3d, lw3d), **DIAMONDS)
+    bottom.plot(z_lw3d[shown], difference(z_lw3d, lw3d)[shown], **DIAMONDS)
     bottom.plot(z_direct, difference(z_direct, direct), **CIRCLES)
-    bottom.plot(z_particles, difference(z_particles, summed), **CROSSES)
+    bottom.plot(z_lw3d[shown], difference(z_lw3d, summed)[shown], **CROSSES)
     bottom.set_ylabel("difference\n(% of peak)")
-    bottom.set_ylim(-0.9, 0.9)
+    bottom.set_ylim(-0.3, 0.3)
     bottom.set_xlabel(r"$z/\sigma$")
     bottom.set_xlim(-5, 5)
     for ax in (top, bottom):
@@ -144,7 +144,7 @@ def main():
     for name, z, values in (
         ("IGF", z_igf, igf),
         ("integral of the fields", z_direct, direct),
-        ("sum over particles", z_particles, summed),
+        ("sum over particles", z_lw3d, summed),
         ("LW3D", z_lw3d, lw3d),
     ):
         print(
