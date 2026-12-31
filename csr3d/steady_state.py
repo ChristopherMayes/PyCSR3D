@@ -36,15 +36,16 @@ class SteadyStateCSR3D:
     Parameters
     ----------
     particles : ParticleGroup
-        The bunch, moving approximately along z. Particles that are not at the same time are drifted to the average
-        time, and those that are not alive are left out.
+        The bunch, moving in any horizontal direction. Particles that are not at the same time are drifted to the
+        average time, and those that are not alive are left out.
 
     b_field : float
-        Vertical magnetic field in T. Negative for electrons in a bend with positive rho.
+        Magnetic field along y in T. Negative for electrons in a bend with positive rho.
 
     rho : float
         Bending radius in m of a particle with the average momentum, as an alternative to b_field.
-        The center of the bend is at negative x if this is positive.
+        If this is positive the bunch turns to the right, seen from above. For motion along z this is toward
+        negative x.
 
     mesh_shape : tuple(int, int, int)
         Number of mesh points in x, y and z. The mesh contains all of the particles.
@@ -150,13 +151,19 @@ class SteadyStateCSR3D:
     # ----------------------------------------------
     # Mesh
 
+    def _rotated(self, x, y, z, sign=1):
+        """Components along axes with z in the average horizontal direction of motion, or back for sign=-1"""
+        px, pz = self.particles.avg("px"), self.particles.avg("pz")
+        cos, sin = pz / np.hypot(px, pz), sign * px / np.hypot(px, pz)
+        return cos * x - sin * z, y, sin * x + cos * z
+
     def _calculate_mesh(self):
-        """Position of the first mesh point, cell size, and the force in eV/m on the mesh"""
+        """Position of the first mesh point, cell size, and the force in eV/m on the mesh, along the rotated axes"""
         if self._mesh is None:
             if not self.b_field:
                 raise ValueError("Without a magnetic field use method='particles'")
             P = self.particles
-            position = np.array([P.x, P.y, P.z])
+            position = np.array(self._rotated(P.x, P.y, P.z))
             low, size = position.min(axis=1), np.ptp(position, axis=1)
             size = np.maximum(size, 1e-3 * size.max())
             deltas = size / (np.array(self.mesh_shape) - 1)
@@ -173,16 +180,15 @@ class SteadyStateCSR3D:
 
     def _interpolated(self, *position):
         low, deltas, force = self._calculate_mesh()
-        position = np.broadcast_arrays(*position)
+        position = np.broadcast_arrays(*self._rotated(*position))
         cells = [(v - a) / d for v, a, d in zip(position, low, deltas)]
         # The particles at the edges can be outside by the rounding error
         cells = [
             np.where(abs(u - np.clip(u, 0, n - 1)) < 1e-6, np.clip(u, 0, n - 1), u)
             for u, n in zip(cells, self.mesh_shape)
         ]
-        return np.array(
-            [map_coordinates(f, cells, order=1, cval=np.nan) for f in force]
-        )
+        force = [map_coordinates(f, cells, order=1, cval=np.nan) for f in force]
+        return np.array(self._rotated(*force, sign=-1))
 
     # ----------------------------------------------
     # Plots

@@ -77,6 +77,29 @@ def test_methods_agree():
     np.testing.assert_allclose(*slope, rtol=0.1)
 
 
+@pytest.mark.parametrize("angle", [0.01, 2, -np.pi / 2])
+@pytest.mark.parametrize("method", ["mesh", "particles"])
+def test_direction(method, angle):
+    """If the bunch is turned in the horizontal plane, the force turns with it"""
+
+    def turned(x, y, z):
+        cos, sin = np.cos(angle), np.sin(angle)
+        return np.array([cos * x + sin * z, y, cos * z - sin * x])
+
+    # The average direction is exactly along z, so that the bend is the same
+    P = group(2000)
+    P.px = P.px - P.avg("px")
+    Q = P.copy()
+    Q.x, Q.y, Q.z = turned(P.x, P.y, P.z)
+    Q.px, Q.py, Q.pz = turned(P.px, P.py, P.pz)
+    force, other = [
+        SteadyStateCSR3D(v, rho=1.0, backend="cpu").force(method) for v in (P, Q)
+    ]
+    np.testing.assert_allclose(
+        other, turned(*force), rtol=0, atol=1e-6 * abs(force).max()
+    )
+
+
 def test_particle_method(P):
     csr = SteadyStateCSR3D(P, b_field=-0.85, backend="cpu")
     np.testing.assert_array_equal(
