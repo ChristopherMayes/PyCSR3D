@@ -3,7 +3,7 @@
 
 3D Coherent Synchrotron Radiation computation based on the formalism developed in:
 
-"Three-dimensional effects of coherent synchrotron radiation by electrons in a bunch compressor" 
+"Three-dimensional effects of coherent synchrotron radiation by electrons in a bunch compressor"
 
 Yunhai Cai and Yuantao Ding
 Phys. Rev. Accel. Beams 23, 014402 – Published 9 January 2020
