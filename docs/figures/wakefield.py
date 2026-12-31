@@ -4,8 +4,10 @@ Draw the comparison of the horizontal wakefield in docs/derivation.md. Needs csr
 
   python docs/figures/wakefield.py [--out docs/figures] [--suffix .png] [--tests tests]
 
+It sums over 624 million particles. This takes less than a minute on a GPU, and several minutes on a CPU.
+
     wakefield.svg   Wx along a Gaussian bunch at x = y = 0, from the integrated Green function, the analytic formula
-                    of Stupakov, a direct sum of the fields, and LW3D
+                    of Stupakov, the integral of the fields, a sum over particles, and LW3D
 
 The reference calculations are those of the tests, so that the figure and the tests cannot differ.
 The script is run by hand and the image it writes is committed.
@@ -21,12 +23,28 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from csr3d.particles import particle_wake
+
 INK, GRID, AXIS = "#1f2933", "#d9dee4", "#7b8794"
-BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
+BLUE, ORANGE, AQUA, PURPLE = "#257de0", "#f47230", "#00b894", "#8b3fc7"
 DASHED = dict(color=INK, lw=1.2, ls=(0, (5, 3)), zorder=3)
 SOLID = dict(color=BLUE, lw=2.2, zorder=2)
 CIRCLES = dict(ls="", marker="o", ms=7.5, mfc="white", mec=ORANGE, mew=1.8, zorder=4)
 DIAMONDS = dict(ls="", marker="D", ms=3.6, color=AQUA, zorder=3)
+CROSSES = dict(ls="", marker="x", ms=5.5, mew=1.5, color=PURPLE, zorder=5)
+
+
+def particle_sum(z, sigma, gamma, batches=6, size=104_000_000):
+    """Wx at x = y = 0, from the particles of a round Gaussian bunch. The number of electrons in 100 pC."""
+    total = 0
+    for seed in range(batches):
+        rng = np.random.default_rng(seed)
+        source = [
+            np.float32(sigma) * rng.standard_normal(size, dtype=np.float32)
+            for _ in range(3)
+        ]
+        total += particle_wake(source, (0, 0, z), gamma, 1.0)[1]
+    return total / batches
 
 
 def main():
@@ -46,7 +64,7 @@ def main():
     sys.path.insert(0, str(args.tests))
     from test_direct import direct_force
     from test_stupakov import eq42
-    from test_wake import SIGMA, wake
+    from test_wake import GAMMA, SIGMA, wake
 
     plt.rcParams.update(
         {
@@ -69,6 +87,8 @@ def main():
     formula = np.array([eq42(0.0, z * SIGMA) for z in z_formula]) * SIGMA
     z_direct = np.linspace(-3.75, 3.75, 13)
     direct = np.array([direct_force(0.0, 0.0, z * SIGMA)[0] for z in z_direct]) * SIGMA
+    z_particles = np.linspace(-4.75, 4.75, 39)
+    summed = particle_sum(z_particles * SIGMA, SIGMA, GAMMA) * SIGMA
     # every fifth point
     z_lw3d, lw3d = np.loadtxt(args.tests / "lw3d_wx.txt", unpack=True)[:, 1::5]
     z_lw3d, lw3d = z_lw3d / SIGMA, lw3d * SIGMA
@@ -82,7 +102,8 @@ def main():
     )
     top.plot(z_formula, formula, label="formula of Stupakov", **DASHED)
     top.plot(z_igf, igf, label="integrated Green function", **SOLID)
-    top.plot(z_direct, direct, label="direct sum", **CIRCLES)
+    top.plot(z_direct, direct, label="integral of the fields", **CIRCLES)
+    top.plot(z_particles, summed, label="sum over particles", **CROSSES)
     top.plot(z_lw3d, lw3d, label="LW3D", **DIAMONDS)
     top.set_ylabel(r"$W_x$  $(Q/4\pi\epsilon_0\rho\sigma)$")
     top.set_ylim(-0.05, 3.3)
@@ -104,8 +125,9 @@ def main():
     bottom.plot(z_igf, difference(z_igf, igf), **SOLID)
     bottom.plot(z_lw3d, difference(z_lw3d, lw3d), **DIAMONDS)
     bottom.plot(z_direct, difference(z_direct, direct), **CIRCLES)
+    bottom.plot(z_particles, difference(z_particles, summed), **CROSSES)
     bottom.set_ylabel("difference\n(% of peak)")
-    bottom.set_ylim(-0.45, 0.45)
+    bottom.set_ylim(-0.9, 0.9)
     bottom.set_xlabel(r"$z/\sigma$")
     bottom.set_xlim(-5, 5)
     for ax in (top, bottom):
@@ -121,7 +143,8 @@ def main():
     )
     for name, z, values in (
         ("IGF", z_igf, igf),
-        ("direct sum", z_direct, direct),
+        ("integral of the fields", z_direct, direct),
+        ("sum over particles", z_particles, summed),
         ("LW3D", z_lw3d, lw3d),
     ):
         print(

@@ -81,6 +81,77 @@ potential between the two ends. No quadrature is needed. The integration is in z
 All coordinates are scaled, as in csr3d.core. args are passed on to the potential after gamma.
 ```
 
+## Sum over particles
+
+Module `csr3d.particles`.
+
+(api-particle-wake)=
+### `particle_wake`
+
+```python
+particle_wake(particles, points, gamma, rho, weights=None, backend=None)
+```
+
+```text
+Longitudinal field and transverse forces of a bunch, as a direct sum over its particles.
+
+The force is that on a particle that moves along the bend with the design energy. It includes radiation and space
+charge, and is in the steady state.
+
+Parameters
+----------
+particles : sequence of arrays
+    (x, y, z), or (x, y, z, xp, yp, delta) for particles with different directions and energies.
+    Positions are in m, with z positive toward the head of the bunch. The slopes are xp = px/ps and yp = py/ps,
+    and delta = p/p0 - 1. The slopes and delta can also be numbers.
+
+points : sequence of arrays
+    (x, y, z) of the points to calculate the forces at, in m. They are broadcast together.
+
+gamma : float
+    relativistic gamma of the design energy
+
+rho : float
+    bending radius in m. Negative for a bend in the opposite direction.
+
+weights : array
+    Relative charge of each particle. Default: all equal
+
+backend : str
+    'gpu' : single precision, on an Apple or NVIDIA GPU. Requires MLX.
+    'cpu' : double precision, on all cores
+    Default: the GPU if there is one, otherwise the CPU
+
+Returns
+-------
+Ws, Wx, Wy : arrays in the shape of the points
+    Es, Ex - beta*c*By and Ey + beta*c*Bx in 1/m^2, for a bunch of unit charge.
+    Multiply by Q/(4 pi epsilon_0) for V/m. These are the forces themselves. Those of green_mesh include
+    the curvature factor 1 + x/rho, which is very close to 1.
+```
+
+(api-particle-fields)=
+### `particle_fields`
+
+```python
+particle_fields(particles, points, gamma, rho, weights=None, backend=None)
+```
+
+```text
+Electric and magnetic field of a bunch, as a direct sum over its particles.
+
+The arguments are those of particle_wake.
+
+To get a force use particle_wake, and not these fields. The electric and the magnetic force nearly cancel, so
+their sum is not accurate in single precision.
+
+Returns
+-------
+E, cB : arrays of shape (3, ...)
+    The x, y and s components at each point in 1/m^2, for a bunch of unit charge.
+    Multiply by Q/(4 pi epsilon_0) for V/m.
+```
+
 ## Convolution
 
 Module `csr3d.convolution`.

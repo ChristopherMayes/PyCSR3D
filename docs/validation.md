@@ -2,7 +2,7 @@
 title: Validation
 ---
 
-Here we compare PyCSR3D with results that do not use its formulas. The potentials are checked first for a point charge, and then the wakefield is checked for a Gaussian bunch against an analytic formula, a direct sum of the fields, and another code.
+Here we compare PyCSR3D with results that do not use its formulas. The potentials are checked first for a point charge, and then the wakefield is checked for a Gaussian bunch against an analytic formula, a numerical integral of the fields, and sums over particles.
 
 ## Potentials
 
@@ -14,14 +14,14 @@ Independently, the potentials have been verified symbolically in Mathematica. Th
 
 ## Wakefield of a Gaussian bunch
 
-The test bunch is parameter set A of Mayes [@mayes2021]: a spherically symmetric Gaussian with an rms size of 10 μm, in a bend with a radius of 1 m. The reference method is a direct sum of the Liénard-Wiechert fields, because it uses neither a grid nor a potential, and because every source particle is on its own circle.
+The test bunch is parameter set A of Mayes [@mayes2021]: a spherically symmetric Gaussian with an rms size of 10 μm, in a bend with a radius of 1 m. The reference method is a numerical integral of the Liénard-Wiechert fields, because it uses neither a grid nor a potential, and because every source particle is on its own circle.
 
-[](#tab-stupakov) compares the horizontal force with this reference and with the analytic formula of Stupakov [@stupakov2022, Eqs. 42 and 43]. The analytic formula agrees with the direct sum to about one part in $10^4$. The IGF agrees to within 0.1% at $z = 0$, and to about 0.2% elsewhere due to the finite size of the grid cells.
+[](#tab-stupakov) compares the horizontal force with this reference and with the analytic formula of Stupakov [@stupakov2022, Eqs. 42 and 43]. The analytic formula agrees with the integral to about one part in $10^4$. The IGF agrees to within 0.1% at $z = 0$, and to about 0.2% elsewhere due to the finite size of the grid cells.
 
 :::{table} Horizontal force per unit charge in units of $Q/4\pi\epsilon_0\rho\sigma_z$ at six points in the plane $y = 0$, for the test bunch with γ = 2000. The formula of Stupakov is for γ = ∞, so the space charge force of a straight beam has been added to it. The last column is computed on a grid of 65 × 65 × 129 points that covers ±5σ in each dimension.
 :label: tab-stupakov
 
-| x/σ | z/σ | Stupakov | Direct sum | `'Fx_IGF'` |
+| x/σ | z/σ | Stupakov | Integral | `'Fx_IGF'` |
 |---|---|---|---|---|
 | 0 | 0 | 2.9478 | 2.9480 | 2.9457 |
 | 1.25 | 0 | 2.6965 | 2.6967 | 2.6954 |
@@ -34,6 +34,12 @@ The test bunch is parameter set A of Mayes [@mayes2021]: a spherically symmetric
 
 The horizontal wakefield along the bunch also agrees with the LW3D simulation of Mayes [@mayes2021, Fig. 6] to within 1% of its peak, for γ = 500. This is an independent check, because LW3D sums the Liénard-Wiechert fields of the individual particles without smoothing. The simulation used 624 million particles, which is the number of electrons in a bunch with a charge of 100 pC.
 
-The longitudinal and vertical wakefields are compared with the direct sum only. At $z = 0$ they agree to within 0.5%, but the errors of the longitudinal wakefield are larger elsewhere, as described in [](igf.md).
+The longitudinal and vertical wakefields are compared with the integral only. At $z = 0$ they agree to within 0.5%, but the errors of the longitudinal wakefield are larger elsewhere, as described in [](igf.md).
 
-All of these comparisons are repeated by the test suite of the package.
+## Sum over particles
+
+The functions `particle_wake` and `particle_fields` are a separate calculation, because they use neither the potentials nor a grid. For single particles with random positions, directions and energies, they agree with the textbook form of the Liénard-Wiechert fields to 8 digits, for γ from 2 to 10000. In the single precision of a GPU the force of a bunch agrees with the double precision result to within 0.1% in most cases. The largest differences are due to the rounding of the positions of the closest particles, and are far smaller than the noise.
+
+[](#fig-wakefield) includes the horizontal wakefield summed over 624 million particles. The [notebook](../examples/particle_wake.ipynb) compares maps of the longitudinal and horizontal wakefields with those on a grid.
+
+Except for those with hundreds of millions of particles, all of these comparisons are repeated by the test suite of the package.

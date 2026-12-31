@@ -14,7 +14,7 @@ where $\psi$ is one of the [three potentials](#eq-psi-s) and $h = \Delta z/2\rho
 
 [](#tab-igf-x) shows the improvement over the numerical integration that was used up to v0.2.0. Most of this is due to a single cell. The numerical integration could not handle the cell at the origin and set it to zero, whereas the closed form gives its correct value. In addition, the closed form is applied to every cell, and the numerical integration was only applied to those closest to $z = 0$. In this example it is also roughly five times faster to compute.
 
-:::{table} Error of the horizontal wakefield at the center of the bunch, for the closed-form IGF and for the numerical IGF of v0.2.0. The bunch is a spherically symmetric Gaussian with an rms size of 10 μm, the bending radius is 1 m, γ = 500, and the grid covers ±5σ in each dimension. The reference is a direct sum of the Liénard-Wiechert fields.
+:::{table} Error of the horizontal wakefield at the center of the bunch, for the closed-form IGF and for the numerical IGF of v0.2.0. The bunch is a spherically symmetric Gaussian with an rms size of 10 μm, the bending radius is 1 m, γ = 500, and the grid covers ±5σ in each dimension. The reference is a numerical integral of the Liénard-Wiechert fields.
 :label: tab-igf-x
 
 | Grid | Closed form | Numerical |
