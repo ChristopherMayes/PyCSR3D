@@ -112,6 +112,42 @@ def test_results_as_written_in_the_document():
         assert is_zero(difference.subs({F: 0, E: 0}))
 
 
+@pytest.mark.parametrize("point", [(0.1, -0.2, 0.4, 0.9), (-0.03, 0.01, -0.2, 0.999)])
+def test_forces_as_written_in_the_document(point):
+    """
+    The forces in terms of the retarded angle are (beta^2/2) d(psi)/d(xi).
+
+    docs/check_potentials.wl shows this for all values. Here it is evaluated at two points with 60 digits.
+    """
+    D = kappa - beta * q * s
+    h = 1 - beta**2 * q * c
+    Fs = h * (s - beta * kappa * c) - beta**2 * kappa * D * s
+    Fx = q * h * (q - c - beta * kappa * s + beta**2 * (1 - q * c))
+    Fx += q * beta**2 * D * (kappa * c - beta * q * s)
+    Fy = q * y * (h * (1 - beta**2 * c) - beta**3 * D * s)
+
+    X, Y, alpha, b = [sp.Rational(str(v)) for v in point]
+    values = {x: X, y: Y, beta: b, c: sp.cos(2 * alpha), s: sp.sin(2 * alpha)}
+    values[r] = sp.sqrt(X**2 + Y**2)
+    values[kappa] = sp.sqrt(kappa2.subs(values))
+    values |= {F: 1, E: 1}  # they do not contribute, so any value will do
+
+    for psi, force in (
+        (-h / (beta**2 * q * D), Fs / D**3),
+        (derived["x"], Fx / D**3),
+        (derived["y"], Fy / D**3),
+    ):
+        d_dalpha = (
+            -2 * s * sp.diff(psi, c)
+            + 2 * c * sp.diff(psi, s)
+            + 2 * q * s / kappa * sp.diff(psi, kappa)
+            + r / kappa * sp.diff(psi, F)
+            + kappa / r * sp.diff(psi, E)
+        )
+        difference = beta**2 / 2 * d_dalpha * kappa / D / force - 1
+        assert abs(difference.evalf(60, subs=values)) < 1e-50
+
+
 def test_the_check_can_fail():
     assert not is_zero((derived["x"] - in_the_code["x"]).subs({F: 0, E: 0}))
 

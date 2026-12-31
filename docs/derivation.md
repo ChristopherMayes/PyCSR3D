@@ -14,6 +14,8 @@ downloads:
     title: PDF
   - file: derivation.md
     title: MyST Markdown
+  - file: check_potentials.wl
+    title: Mathematica check
 ---
 
 Coherent synchrotron radiation (CSR) is an important and often detrimental effect in particle accelerators. In the steady state, when a bunch has been in a bend for long enough, the force between two particles depends only on their positions and not on the time. For a bunch that is small compared to the bending radius it depends only on their relative position, and the wakefield can be computed by a convolution.
@@ -71,6 +73,21 @@ E_s &= \frac{e}{4\pi\epsilon_0\rho^2}\,\frac{\beta^2}{2}\frac{\partial\psi_s}{\p
 ```
 
 where $e$ is the charge of the source. The potentials are dimensionless.
+
+The left sides follow directly from the Liénard-Wiechert fields. In terms of the retarded angle, and with $h \equiv 1 - \beta^2 q \cos 2\alpha$, they are
+
+```{math}
+:enumerated: false
+
+\begin{aligned}
+E_s &= \frac{h\,(\sin 2\alpha - \beta\kappa\cos 2\alpha) - \beta^2 \kappa D \sin 2\alpha}{D^3}, \\[4pt]
+(1+x)(E_x - \beta c B_y) &= \frac{q}{D^3}\Big[ h\,\big(q - \cos 2\alpha - \beta\kappa\sin 2\alpha + \beta^2 (1 - q\cos 2\alpha)\big) \\
+&\qquad\quad + \beta^2 D\,(\kappa\cos 2\alpha - \beta q \sin 2\alpha) \Big], \\[4pt]
+(1+x)(E_y + \beta c B_x) &= \frac{q\,y}{D^3}\Big[ h\,(1 - \beta^2\cos 2\alpha) - \beta^3 D \sin 2\alpha \Big],
+\end{aligned}
+```
+
+in units of $e/4\pi\epsilon_0\rho^2$. These are the expressions that the derivatives of the potentials must reproduce.
 
 The factor $1 + x$ is the curvature factor, and is due to the use of $s$ as the independent variable. [](#fig-curvature) shows that a particle at a larger radius takes longer to reach the same $s$. For a particle with speed $\beta c$ the position $s$ advances at the rate $\beta c/(1+x)$, so the change of its momentum per unit $s$ is larger than the force by this factor. This is shown by Stupakov in his Eqs. A10 and A18 [@stupakov2022]. The factor changes the force only by the order of $x$. What is important is that it multiplies the electric and the magnetic term equally, because the two nearly cancel. The same factor applies to the longitudinal field. It is left out of $\psi_s$ here, and can be restored by multiplying $\psi_s$ by $1 + x$.
 
