@@ -9,7 +9,7 @@ The wakefield of a bunch is the sum of the fields of its particles. This page sh
 {"quantity": "Fz", "plane": "zx", "gamma": 3}
 ```
 
-The small circle at the origin is the particle. It moves toward positive $z$, which is the distance along the orbit, and positive $x$ is away from the center of the bend. All lengths are in units of the bending radius $\rho$, and the scales of the two axes are equal. The force is on a particle with the same speed and the same sign of the charge, per unit charge. It is red where it points toward positive $x$, $y$ or $z$, and blue where it points the other way. The thin contours are at the powers of ten, or at the labels of the color bar if the colors are linear. The dashed curve is the light that was emitted straight ahead.
+The small circle at the origin is the particle. It moves toward positive $z$, which is the distance along the orbit, and positive $x$ is away from the center of the bend. All lengths are in units of the bending radius $\rho$, and the scales of the two axes are equal. The force is on a particle with the same speed and the same sign of the charge, per unit charge. The transverse forces include the factor $1 + x/\rho$, as in the [derivation](derivation.md). It is red where it points toward positive $x$, $y$ or $z$, and blue where it points the other way. The thin contours are at the powers of ten, or at the labels of the color bar if the colors are linear. The dashed curve is the light that was emitted straight ahead.
 
 ## Things to try
 

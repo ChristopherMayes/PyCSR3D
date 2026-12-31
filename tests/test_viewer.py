@@ -86,6 +86,12 @@ def test_potentials(points):
             _psi_x_closed(x, y, *rest), rel=1e-4
         )
         assert js["py"] == pytest.approx(_psi_y_closed(x, y, *rest), rel=1e-4)
+        # The scalar potential, and the potentials psi_s and psi_x - psi_phi as in csr3d
+        D = kappa(a) - beta * (1 + x) * np.sin(2 * a)
+        assert js["phi"] == pytest.approx(1 / D, rel=1e-4)
+        ps = (np.cos(2 * a) - (1 + 1 / (gamma**2 - 1)) / (1 + x)) / D
+        assert js["ps"] == pytest.approx(ps, rel=1e-4)
+        assert js["pe"] == pytest.approx(js["px"] - 2 * F / (beta2 * r), rel=1e-6)
 
 
 def test_derivatives(points):
