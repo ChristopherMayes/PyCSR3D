@@ -18,7 +18,7 @@ https://www.osti.gov/servlets/purl/1869907
 
 The integrated Green functions are exact, and require no numerical integration.
 
-The forces can also be summed directly over the particles, without a grid. This runs on Apple and NVIDIA GPUs.
+The forces can also be summed directly over the particles, without a grid. The particles can have any momentum, and can be a `ParticleGroup` of [openPMD-beamphysics](https://github.com/ChristopherMayes/openPMD-beamphysics). This runs on Apple and NVIDIA GPUs.
 
 ## Documentation
 

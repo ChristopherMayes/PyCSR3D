@@ -12,6 +12,7 @@ dependencies:
   - matplotlib-base
   - h5py
   - mpmath
+  - openpmd-beamphysics
   # For development
   - pre-commit
   - pytest

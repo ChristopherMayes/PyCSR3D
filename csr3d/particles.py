@@ -1,8 +1,11 @@
 """
 Forces and fields of a bunch as a direct sum over its particles.
 
-Every particle is on its own helix in a uniform vertical magnetic field. This is the steady state, as for the Green
-functions of csr3d.wake, but there is no mesh, and the particles can have different directions and energies.
+Every particle is on its own helix in a uniform vertical magnetic field, which has no beginning and no end.
+
+particle_fields and particle_force are for particles with any momentum, and use straight axes and SI units.
+particle_wake is for a bunch in a bend, in which all particles have the design energy. This is the counterpart of
+green_mesh, with the same curved axes, but without a mesh.
 
 The sum runs on a GPU through MLX (Apple Metal or NVIDIA CUDA), or on the CPU through Numba. GPUs are slow in double
 precision, or do not have it, so the equations are written such that nearly equal terms are not subtracted.
@@ -21,7 +24,7 @@ Notation, for each particle at the current time:
     bp, by      velocity in the bend plane, and vertical velocity, in units of c
     D           s*(1 - n.beta)
 
-All fields are without the factor e/(4 pi epsilon_0), and are in 1/m^2. B is multiplied by c.
+The sums are without the factor 1/(4 pi epsilon_0), and with relative weights. B is multiplied by c.
 """
 
 import importlib.util
@@ -29,43 +32,60 @@ import math
 import os
 
 import numpy as np
+import scipy.constants
 from numba import njit, prange
 
 from .csr1d import mec2
+
+mpc2 = scipy.constants.value("proton mass energy equivalent in MeV") * 1e6
+
+COORDINATES = "x", "y", "z", "px", "py", "pz"
+
+# Rest energy in eV, and charge in units of the elementary charge
+SPECIES = {
+    "electron": (mec2, -1),
+    "positron": (mec2, 1),
+    "proton": (mpc2, 1),
+    "H-": (mpc2 + 2 * mec2, -1),
+    "H2+": (2 * mpc2 + mec2, 1),
+}
 
 CHUNK = 2048  # particles per GPU thread
 PAIRS = 1_000_000_000  # per GPU call. An operating system can stop a call that takes several seconds.
 
 
-def particle_wake(particles, points, gamma, rho, weights=None, mc2=mec2, backend=None):
+def particle_fields(
+    particles, points, b_field, weights=None, species="electron", backend=None
+):
     """
-    Longitudinal field and transverse forces of a bunch, as a direct sum over its particles.
+    Electric and magnetic field of particles with any momentum, as a direct sum.
 
-    The force is that on a particle that moves along the bend with the design energy. It includes radiation and space
-    charge, and is in the steady state.
+    The axes are straight and right-handed, with y along the magnetic field that the particles move in. This is only
+    the field of the particles, and does not include that magnetic field.
+
+    To get a force use particle_force, and not these fields. The electric and the magnetic force nearly cancel, so
+    their sum is not accurate in single precision.
 
     Parameters
     ----------
-    particles : sequence of arrays
-        (x, y, z), or (x, y, z, px, py, pz) for particles with different directions and energies.
-        Positions are in m, with z positive toward the head of the bunch. Momenta are in eV/c, along the
-        x, y and s axes at the position of the particle, and can have any direction. Each can also be one number
-        for all particles. Without momenta, all particles move along the bend with the design energy.
+    particles : ParticleGroup or sequence of arrays
+        A ParticleGroup of openPMD-beamphysics, or (x, y, z, px, py, pz). All particles must be at the same time.
+        Positions are in m and momenta in eV/c. Each momentum can also be one number for all particles.
+        Particles in a ParticleGroup that are not alive are ignored.
 
     points : sequence of arrays
-        (x, y, z) of the points to calculate the forces at, in m. They are broadcast together.
+        (x, y, z) of the points to calculate the fields at, in m. They are broadcast together.
 
-    gamma : float
-        relativistic gamma of the design energy, which is that of a particle on the bending radius rho
+    b_field : float
+        Vertical magnetic field in T. Particles that move along z turn toward negative x if the product of their
+        charge and b_field is positive, so b_field is negative for electrons in a bend with positive rho.
 
-    rho : float
-        bending radius in m. Negative for a bend in the opposite direction.
+    weights : array or float
+        Charge of each particle in C, without its sign. This can be one number for all particles.
+        Not used for a ParticleGroup, which has its own weights.
 
-    weights : array
-        Relative charge of each particle. Default: all equal
-
-    mc2 : float
-        Rest energy of the particles in eV. Default: electrons. This is used only for the momenta.
+    species : str
+        'electron', 'positron', 'proton', 'H-' or 'H2+'. Not used for a ParticleGroup, which has its own species.
 
     backend : str
         'gpu' : single precision, on an Apple or NVIDIA GPU. Requires MLX.
@@ -74,40 +94,96 @@ def particle_wake(particles, points, gamma, rho, weights=None, mc2=mec2, backend
 
     Returns
     -------
+    E, B : arrays of shape (3, ...)
+        The x, y and z components at each point, in V/m and T
+    """
+    source, weights, species = _unpack(particles, weights, species)
+    mc2, charge = _species(species)
+    test = [*_check(points, COORDINATES[:3]), 0.0, 0.0, 0.0]
+    k0 = charge * scipy.constants.c * b_field / mc2
+    out, _ = _sum(source, test, weights, mc2, 0.0, k0, backend, fields=True)
+    out *= np.sign(charge) / (4 * np.pi * scipy.constants.epsilon_0)
+    return out[:3], out[3:] / scipy.constants.c
+
+
+def particle_force(
+    particles, test_particles, b_field, weights=None, species="electron", backend=None
+):
+    """
+    Force of particles on test particles, both with any momentum, as a direct sum.
+
+    The arguments are those of particle_fields, with test particles instead of points. This is only the force of the
+    particles, and does not include that of b_field. The test particles can be the particles themselves, because a
+    particle has no force on another one at exactly the same position.
+
+    Parameters
+    ----------
+    test_particles : ParticleGroup or sequence of arrays
+        The same as particles, and of the same species. Arrays are broadcast together. All particles of a
+        ParticleGroup are used, so that the result has the same order.
+
+    Returns
+    -------
+    F : array of shape (3, ...)
+        The x, y and z components of the force on each test particle in eV/m
+    """
+    source, weights, species = _unpack(particles, weights, species)
+    mc2, charge = _species(species)
+    if _is_group(test_particles):
+        if test_particles.species != species:
+            raise ValueError("The test particles are of a different species")
+        test = [getattr(test_particles, k) for k in COORDINATES]
+    else:
+        test = _check(test_particles, COORDINATES)
+    k0 = charge * scipy.constants.c * b_field / mc2
+    out, _ = _sum(source, test, weights, mc2, 0.0, k0, backend, fields=False)
+    return out * abs(charge) / (4 * np.pi * scipy.constants.epsilon_0)
+
+
+def particle_wake(particles, points, gamma, rho, weights=None, backend=None):
+    """
+    Longitudinal field and transverse forces of a bunch in a bend, as a direct sum over its particles.
+
+    All particles move along the bend with the design energy, and so does the particle that the force is on. The
+    result includes radiation and space charge, and is in the steady state. For particles with other momenta use
+    particle_force.
+
+    Parameters
+    ----------
+    particles : sequence of arrays
+        (x, y, z) in m, with z along the bend and positive toward the head of the bunch
+
+    points : sequence of arrays
+        (x, y, z) of the points to calculate the forces at, in m. They are broadcast together.
+
+    gamma : float
+        relativistic gamma of the design energy
+
+    rho : float
+        bending radius in m. Negative for a bend in the opposite direction.
+
+    weights : array
+        Relative charge of each particle. Default: all equal
+
+    backend : str
+        As for particle_fields
+
+    Returns
+    -------
     Ws, Wx, Wy : arrays in the shape of the points
         Es, Ex - beta*c*By and Ey + beta*c*Bx in 1/m^2, for a bunch of unit charge.
         Multiply by Q/(4 pi epsilon_0) for V/m. These are the forces themselves. Those of green_mesh include
         the curvature factor 1 + x/rho, which is very close to 1.
     """
-    Wx, Wy, Ws = _sum(
-        particles, points, gamma, rho, weights, mc2, backend, fields=False
+    momentum = 0.0, 0.0, math.sqrt(gamma**2 - 1)
+    source = [*_check(particles, COORDINATES[:3]), *momentum]
+    test = [*_check(points, COORDINATES[:3]), *momentum]
+    weights = 1.0 if weights is None else weights
+    out, total = _sum(
+        source, test, weights, 1.0, 1 / rho, momentum[2] / rho, backend, fields=False
     )
-    return Ws, np.sign(rho) * Wx, Wy
-
-
-def particle_fields(
-    particles, points, gamma, rho, weights=None, mc2=mec2, backend=None
-):
-    """
-    Electric and magnetic field of a bunch, as a direct sum over its particles.
-
-    The arguments are those of particle_wake.
-
-    To get a force use particle_wake, and not these fields. The electric and the magnetic force nearly cancel, so
-    their sum is not accurate in single precision.
-
-    Returns
-    -------
-    E, cB : arrays of shape (3, ...)
-        The x, y and s components at each point in 1/m^2, for a bunch of unit charge.
-        Multiply by Q/(4 pi epsilon_0) for V/m.
-    """
-    out = _sum(particles, points, gamma, rho, weights, mc2, backend, fields=True)
-    if (
-        rho < 0
-    ):  # E is a vector and B is a pseudovector, so they are mirrored differently
-        out[[0, 4, 5]] *= -1
-    return out[:3], out[3:]
+    Wx, Wy, Ws = out / total
+    return Ws, Wx, Wy
 
 
 def gpu_name():
@@ -123,54 +199,96 @@ def gpu_name():
     return None
 
 
-def _sum(particles, points, gamma, rho, weights, mc2, backend, fields):
-    if len(particles) not in (3, 6):
-        raise ValueError("particles must be (x, y, z) or (x, y, z, px, py, pz)")
+def _species(name):
+    if name not in SPECIES:
+        raise ValueError(f"Unknown species: {name}. Use one of {', '.join(SPECIES)}")
+    return SPECIES[name]
+
+
+def _check(v, names):
+    if len(v) != len(names):
+        raise ValueError(f"Expected ({', '.join(names)})")
+    return v
+
+
+def _is_group(particles):
+    """A ParticleGroup, without the need to import its package"""
+    return hasattr(particles, "species") and hasattr(particles, "weight")
+
+
+def _unpack(particles, weights, species):
+    """Coordinates, weights and species of a ParticleGroup or of arrays"""
+    if not _is_group(particles):
+        if weights is None:
+            raise ValueError("weights are needed, which are the charges in C")
+        return _check(particles, COORDINATES), weights, species
+    if weights is not None:
+        raise ValueError("A ParticleGroup has its own weights")
+    alive = particles.status == 1
+    if np.ptp(particles.t[alive]) > 0:
+        raise ValueError("The particles are not at the same time. Use drift_to_t()")
+    source = [getattr(particles, k) for k in (*COORDINATES, "weight")]
+    if not np.all(alive):
+        source = [v[alive] for v in source]
+    return source[:6], source[6], particles.species
+
+
+def _scaled(v, center, unit, dtype):
+    """
+    (v - center)/unit in the given precision
+
+    This is calculated in double precision, so that a particle and a test particle at the same position are still
+    at the same position after rounding.
+    """
+    v = np.asarray(v)
+    out = np.empty(v.shape, dtype)
+    if unit == 1:
+        return np.subtract(v, center, out=out, dtype=float, casting="unsafe")
+    return np.divide(
+        v - center if center else v, unit, out=out, dtype=float, casting="unsafe"
+    )
+
+
+def _sum(source, test, weights, mc2, irho, k0, backend, fields):
+    """
+    The sum with weights, and the sum of the weights.
+
+    source and test are x, y, z in m and px, py, pz in units of mc2. irho is the curvature of the axes, and k0/gamma
+    is the angle that a particle turns through per distance that light travels.
+    """
     if backend not in (None, "cpu", "gpu"):
         raise ValueError(f"Unknown backend: {backend}")
     if backend is None:
         backend = "gpu" if gpu_name() else "cpu"
     elif backend == "gpu" and not gpu_name():
         raise RuntimeError("No GPU found. This needs MLX: pip install PyCSR3D[gpu]")
+    dtype = np.float32 if backend == "gpu" else np.float64
 
-    points = np.broadcast_arrays(*[np.asarray(p, dtype=float) for p in points])
-    shape = points[0].shape
-    points = np.array([p.ravel() for p in points])
-
-    n = np.size(particles[0])
+    # The momenta and weights can be one number for all particles
+    source = [np.atleast_1d(v).ravel() for v in (*source, weights)]
+    n = source[0].size
     if n == 0:
         raise ValueError("There are no particles")
-    # Positions, relative to the center of the bunch because of the single precision
-    centers = [float(np.mean(p, dtype=float)) for p in particles[:3]]
-    positions = [np.asarray(p).ravel() for p in particles[:3]]
-    # The others can be one number for all particles. Momenta are divided by m*c.
-    others = [np.asarray(p) / mc2 for p in particles[3:]]
-    others = others or [0.0, 0.0, math.sqrt(gamma**2 - 1)]
-    others.append(1.0 if weights is None else weights)
-    others = [np.atleast_1d(o).ravel() for o in others]
-    if any(p.size != n for p in positions) or any(o.size not in (1, n) for o in others):
+    if any(v.size != n for v in source[:3]) or any(
+        v.size not in (1, n) for v in source[3:]
+    ):
         raise ValueError("The particle arrays have different lengths")
-    total = others[3].sum(dtype=float) * (n if others[3].size == 1 else 1)
+    test = np.broadcast_arrays(*test)
+    shape = test[0].shape
 
-    # A bend in the opposite direction is the mirror image in x. The caller mirrors the result.
-    flip = -1.0 if rho < 0 else 1.0
-    points[0] *= flip
+    # Positions are relative to the center of the bunch because of the single precision. Weights are also scaled.
+    centers = [float(np.mean(v, dtype=float)) for v in source[:3]] + [0.0] * 3
+    unit = float(np.max(np.abs(source[6]))) or 1.0
+    total = float(source[6].sum(dtype=float)) * (n if source[6].size == 1 else 1)
+    units = [1.0] * 3 + [mc2] * 3 + [unit]
+    source = [_scaled(*v, dtype) for v in zip(source, [*centers, 0.0], units)]
+    test = np.array(
+        [_scaled(v.ravel(), c, u, dtype) for v, c, u in zip(test, centers, units)]
+    )
 
-    dtype = np.float32 if backend == "gpu" else np.float64
-    centers[0] *= flip
-    signs = (flip, 1.0, 1.0)
-    source = [
-        np.asarray(sign * p - c, dtype=dtype)
-        for p, c, sign in zip(positions, centers, signs)
-    ]
-    others[0] = flip * others[0]
-    source += [np.asarray(o, dtype=dtype) for o in others]
-    points = np.asarray(points - np.array(centers)[:, None], dtype=dtype)
-
-    parameters = (1 / abs(rho), abs(rho) + centers[0], 1 / gamma**2)
     function = _sum_gpu if backend == "gpu" else sum_particles
-    out = function(*source, points, *parameters, fields)
-    return out.reshape((len(out),) + shape) / total
+    out = function(*source, test, irho, centers[0], k0, fields)
+    return out.reshape((len(out),) + shape) * unit, total
 
 
 # ----------------------------------------------
@@ -249,22 +367,28 @@ def _retarded(a, b, y, K, ig2, bp, by):
 
 
 @njit(parallel=True, error_model="numpy")
-def sum_particles(sx, sy, sz, sux, suy, sus, weight, points, irho, radius, ig0, fields):
+def sum_particles(sx, sy, sz, sux, suy, sus, weight, test, irho, x0, k0, fields):
     """
-    Double precision sum. Returns x, y, s components of the force, or of E and then cB, for each point.
+    Double precision sum. Returns the x, y, s components of the force, or of E and then cB, for each test particle.
 
-    irho is the curvature of the orbit, radius is the radius of the center of the bunch, and ig0 is 1/gamma^2 of the
-    design energy. The arrays from sux to weight can have a single element.
+    test has the positions and momenta as columns. For the fields its momenta are not used. The positions are
+    relative to the center of the bunch, which is at the horizontal position x0. The arrays from sux to weight can
+    have a single element.
     """
     n = sx.size
     iux, iuy, ius, iw = [int(v.size > 1) for v in (sux, suy, sus, weight)]
-    beta0 = math.sqrt(1 - ig0)
-    out = np.zeros((6 if fields else 3, points.shape[1]))
+    out = np.zeros((6 if fields else 3, test.shape[1]))
     nblock = 256
     size = -(-n // nblock)
 
-    for i in range(points.shape[1]):
-        ox, oy, oz = points[0, i], points[1, i], points[2, i]
+    for i in range(test.shape[1]):
+        ox, oy, oz = test[0, i], test[1, i], test[2, i]
+        tx, ty, ts = test[3, i], test[4, i], test[5, i]
+        ig0 = 1 / (1 + tx * tx + ty * ty + ts * ts)
+        # Velocity of the test particle
+        it = math.sqrt(ig0)
+        tx, ty, ts = tx * it, ty * it, ts * it
+        scale = 1 + irho * (x0 + ox)
         partial = np.zeros((nblock, 6))
         for block in prange(nblock):
             t0 = t1 = t2 = t3 = t4 = t5 = 0.0
@@ -279,13 +403,13 @@ def sum_particles(sx, sy, sz, sux, suy, sus, weight, points, irho, radius, ig0, 
                 ig2 = 1 / (1 + up * up + uy * uy)
                 ig = math.sqrt(ig2)
                 bp, by = up * ig, uy * ig
-                K = beta0 * irho * ig / math.sqrt(ig0)
+                K = k0 * ig
                 c, q = (us / up, ux / up) if up > 0 else (1.0, 0.0)
 
                 # Observation point, from the axes of the bend at the particle to those along its velocity
-                _, _, _, sn, vc = _trig(z * irho)
+                g1, _, g3, sn, vc = _trig(z * irho)
                 cs = 1 - vc
-                as_, bs = (radius + ox) * sn, x - (radius + ox) * vc
+                as_, bs = scale * z * (1 - g1), x - scale * z * g3
                 a, b = as_ * c + bs * q, bs * c - as_ * q
                 # The same for the direction of the bend at the observation point
                 dc, dq = cs * c - sn * q, -(sn * c + cs * q)
@@ -314,15 +438,16 @@ def sum_particles(sx, sy, sz, sux, suy, sus, weight, points, irho, radius, ig0, 
                     t4 += ns * Ex - nx * Es
                     t5 += nx * Ey - ny * Ex
                 else:
-                    # E + beta x (n x E) = E (1 - n.beta) + n (E.beta), with beta of the observer
-                    tu, tn = beta0 * dc, beta0 * dq
+                    # E + beta x (n x E) = E (1 - n.beta) + n (E.beta), with beta of the test particle
+                    tu, tn = ts * dc - tx * dq, ts * dq + tx * dc
                     if tu > 0:
-                        du = ((ig0 - ig2) + tn * tn - by * by) / (bp + tu)
+                        du = ((ig0 - ig2) + tn * tn + ty * ty - by * by) / (bp + tu)
                     else:
                         du = bp - tu
-                    m = (ig2 + ig0 + du * du + tn * tn + by * by) / 2
-                    m += tu * bp * g1 - tn * bp * g3 - (tu * a + tn * b) * is_
-                    power = tu * Eu + tn * En
+                    dy = ty - by
+                    m = (ig2 + ig0 + du * du + tn * tn + dy * dy) / 2
+                    m += tu * bp * g1 - tn * bp * g3 - (tu * a + tn * b + ty * y) * is_
+                    power = tu * Eu + tn * En + ty * Ey
                     Fu, Fn = Eu * m + nu * power, En * m + nn * power
                     t0 += Fn * dc - Fu * dq
                     t1 += Ey * m + ny * power
@@ -422,9 +547,14 @@ GPU_SOURCE = """
     unsigned int k = start + j/stride*chunk + j%stride;
     unsigned int end = min(stop, start + (j/stride + 1u)*chunk);
 
-    float irho = parameters[0], radius = parameters[1], ig0 = parameters[2];
-    float beta0 = sqrt(1.0f - ig0), K0 = beta0*irho/sqrt(ig0);
-    float ox = points[3*i], oy = points[3*i + 1], oz = points[3*i + 2];
+    float irho = parameters[0], x0 = parameters[1], k0 = parameters[2];
+    float ox = test[6*i], oy = test[6*i + 1], oz = test[6*i + 2];
+    float tx = test[6*i + 3], ty = test[6*i + 4], ts = test[6*i + 5];
+    float it = rsqrt(1.0f + tx*tx + ty*ty + ts*ts), ig0 = it*it;
+    tx *= it;
+    ty *= it;
+    ts *= it;
+    float scale = 1.0f + irho*(x0 + ox);
 
     float total[6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     while (k < end) {
@@ -438,12 +568,12 @@ GPU_SOURCE = """
 
             float up2 = ux*ux + us*us, iup = rsqrt(up2), up = up2 > 0.0f ? up2*iup : 0.0f;
             float ig = rsqrt(1.0f + up2 + uy*uy), ig2 = ig*ig;
-            float bp = up*ig, by = uy*ig, K = K0*ig;
+            float bp = up*ig, by = uy*ig, K = k0*ig;
             float c = up > 0.0f ? us*iup : 1.0f, q = up > 0.0f ? ux*iup : 0.0f;
 
             Trig v = trig(z*irho);
             float cs = 1.0f - v.vc;
-            float as = (radius + ox)*v.sn, bs = x - (radius + ox)*v.vc;
+            float as = scale*z*(1.0f - v.g1), bs = x - scale*z*v.g3;
             float a = as*c + bs*q, b = bs*c - as*q;
             float dc = cs*c - v.sn*q, dq = -(v.sn*c + cs*q);
 
@@ -470,11 +600,11 @@ GPU_SOURCE = """
                 t[4] += ns*Ex - nx*Es;
                 t[5] += nx*Ey - ny*Ex;
             } else {
-                float tu = beta0*dc, tn = beta0*dq;
-                float du = tu > 0.0f ? ((ig0 - ig2) + tn*tn - by*by)*(1.0f/(bp + tu)) : bp - tu;
-                float m = 0.5f*(ig2 + ig0 + du*du + tn*tn + by*by);
-                m += tu*bp*r.g1 - tn*bp*r.g3 - (tu*a + tn*b)*is;
-                float power = tu*Eu + tn*En;
+                float tu = ts*dc - tx*dq, tn = ts*dq + tx*dc, dy = ty - by;
+                float du = tu > 0.0f ? ((ig0 - ig2) + tn*tn + ty*ty - by*by)*(1.0f/(bp + tu)) : bp - tu;
+                float m = 0.5f*(ig2 + ig0 + du*du + tn*tn + dy*dy);
+                m += tu*bp*r.g1 - tn*bp*r.g3 - (tu*a + tn*b + ty*y)*is;
+                float power = tu*Eu + tn*En + ty*Ey;
                 float Fu = Eu*m + nu*power, Fn = En*m + nn*power;
                 t[0] += Fn*dc - Fu*dq;
                 t[1] += Ey*m + ny*power;
@@ -508,14 +638,14 @@ def _sum_gpu(*arguments):
     """The same as sum_particles, in single precision on a GPU"""
     import mlx.core as mx
 
-    *source, points, irho, radius, ig0, fields = arguments
-    n, npoint, nout = source[0].size, points.shape[1], 6 if fields else 3
+    *source, test, irho, x0, k0, fields = arguments
+    n, npoint, nout = source[0].size, test.shape[1], 6 if fields else 3
     name = gpu_name()
     if name == "cuda":
         _find_cuda_headers()
     kernel = (mx.fast.metal_kernel if name == "metal" else mx.fast.cuda_kernel)(
         name="csr3d_sum_particles",
-        input_names="sx sy sz sux suy sus weight points parameters sizes".split(),
+        input_names="sx sy sz sux suy sus weight test parameters sizes".split(),
         output_names=["out"],
         header=GPU_HEADER,
         source=THREAD_INDEX[name] + GPU_SOURCE,
@@ -525,9 +655,9 @@ def _sum_gpu(*arguments):
 
     with mx.stream(mx.gpu):
         source = [mx.array(s) for s in source]
-        parameters = mx.array([irho, radius, ig0], dtype=mx.float32)
+        parameters = mx.array([irho, x0, k0], dtype=mx.float32)
         for first in range(0, npoint, 4096):
-            group = points[:, first : first + 4096]
+            group = test[:, first : first + 4096]
             m = group.shape[1]
             # Threads with consecutive indices are at different points for the same particle. If there are fewer points
             # than threads that run together, they also take different particles, that are adjacent in memory.

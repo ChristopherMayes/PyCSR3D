@@ -2,7 +2,7 @@
 title: Performance
 ---
 
-The table lists the measured speed of the [sum over particles](../examples/particle_wake.ipynb) with `particle_wake`. The time of a sum is proportional to the number of particles times the number of points, so the speed is given in $10^9$ pairs of a particle and a point per second. For example, a map of 81 × 81 points with $10^8$ particles is $6.6 \times 10^{11}$ pairs, and takes 22 s at a speed of 30.
+The table lists the measured speed of the [sum over particles](../examples/particle_wake.ipynb) with `particle_wake` or `particle_force`. The time of a sum is proportional to the number of particles times the number of points, so the speed is given in $10^9$ pairs of a particle and a point per second. For example, a map of 81 × 81 points with $10^8$ particles is $6.6 \times 10^{11}$ pairs, and takes 22 s at a speed of 30.
 
 :::{include} performance_results.md
 :::
@@ -12,7 +12,7 @@ The GPU sums are in single precision and those on a CPU in double precision. The
 | Case | GPU | CPU |
 |---|---|---|
 | Many points | $10^7$ particles, 4000 points | $10^6$ particles, 200 points |
-| Momenta | the same, with a different momentum for each particle | the same |
+| Momenta | the same with `particle_force`, and a different momentum for each particle | the same |
 | Few points | $10^7$ particles, 40 points | $10^6$ particles, 2 points |
 
 With few points a GPU is not used well, because most of the time is spent on copying the particles to it.

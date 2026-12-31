@@ -19,13 +19,19 @@ dependencies = ["numba", "numpy", "scipy"]
 dynamic = ["version"]
 
 [project.optional-dependencies]
-dev = ["mpmath", "pre-commit", "pytest", "sympy"]
+dev = [
+  "mpmath",
+  "openpmd-beamphysics; python_version < '3.15'",  # h5py is not available for 3.15 yet
+  "pre-commit",
+  "pytest",
+  "sympy",
+]
 gpu = [
   "mlx>=0.32; sys_platform == 'darwin'",
   "mlx[cuda12]>=0.32; sys_platform == 'linux'",  # 0.33 needs glibc 2.39, and 0.32 needs 2.35
   "nvidia-cuda-runtime-cu12; sys_platform == 'linux'",  # the headers that MLX compiles with
 ]
-examples = ["jupyterlab", "matplotlib"]
+examples = ["jupyterlab", "matplotlib", "openpmd-beamphysics"]
 
 [project.urls]
 Homepage = "https://github.com/ChristopherMayes/PyCSR3D"

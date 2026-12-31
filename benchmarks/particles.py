@@ -18,8 +18,8 @@ import numba
 import numpy as np
 
 import csr3d
-from csr3d.csr1d import mec2
-from csr3d.particles import gpu_name, particle_wake
+from csr3d.csr1d import c_light, mec2
+from csr3d.particles import gpu_name, particle_force, particle_wake
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "docs" / "performance_results.md"
@@ -72,16 +72,20 @@ def speed(backend, fewer, momenta):
     rng = np.random.default_rng(0)
     dtype = np.float32 if backend == "gpu" else np.float64
     source = [SIGMA * v for v in rng.standard_normal((3, n), dtype=dtype)]
+    points = 0, 0, np.linspace(-4 * SIGMA, 4 * SIGMA, npoint)
+    p0 = float(mec2 * np.sqrt(GAMMA**2 - 1))
     if momenta:
-        p0 = mec2 * np.sqrt(GAMMA**2 - 1)
         p = 1e-3 * rng.standard_normal((3, n), dtype=dtype)
         p[2] += 1
-        source += [float(p0) * v for v in p]
-    points = 0, 0, np.linspace(-4 * SIGMA, 4 * SIGMA, npoint)
+        source += [p0 * v for v in p]
 
     def run(source):
         start = time.perf_counter()
-        particle_wake(source, points, GAMMA, RHO, backend=backend)
+        if momenta:
+            test, b_field = (*points, 0, 0, p0), -p0 / c_light / RHO
+            particle_force(source, test, b_field, weights=1e-9 / n, backend=backend)
+        else:
+            particle_wake(source, points, GAMMA, RHO, backend=backend)
         return time.perf_counter() - start
 
     run([v[:10_000] for v in source])  # compiles

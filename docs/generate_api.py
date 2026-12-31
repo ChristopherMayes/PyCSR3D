@@ -17,7 +17,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The public functions, in the order of the page
 MODULES = [
     ("csr3d.wake", "Green functions on a mesh", ["green_mesh", "IGF_z"]),
-    ("csr3d.particles", "Sum over particles", ["particle_wake", "particle_fields"]),
+    (
+        "csr3d.particles",
+        "Sum over particles",
+        ["particle_wake", "particle_force", "particle_fields"],
+    ),
     ("csr3d.convolution", "Convolution", ["fftconvolve3"]),
     (
         "csr3d.core",
