@@ -37,6 +37,14 @@
     #if version.changed [with uncommitted changes]
   ]
 ]
+[# if parts.abstract #]
+#v(0.8em)
+#pad(x: 0.5in)[
+  #set text(size: 0.95em)
+  #align(center)[*Abstract*]
+  [-parts.abstract-]
+]
+[# endif #]
 #v(1em)
 
 [-IMPORTS-]

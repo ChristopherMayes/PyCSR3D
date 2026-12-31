@@ -4,6 +4,9 @@ title: PyCSR3D page
 description: A documentation page as an article.
 template: template.typ
 license: Apache-2.0
+parts:
+  - id: abstract
+    required: false
 doc:
   - id: title
     required: true

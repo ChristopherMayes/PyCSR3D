@@ -1,7 +1,7 @@
 (* Symbolic check of "Exact potentials for the 3D steady-state CSR wakefield",
    https://christophermayes.github.io/PyCSR3D/derivation
 
-   Differentiates the potentials, Eqs. (1)-(3), and shows that the result is
+   Differentiates the potentials, Eqs. (17)-(19), and shows that the result is
    exactly the force of a point charge on a circle. It takes a few seconds.
 
    Units: lengths in rho, fields in e/(4 Pi eps0 rho^2), and B means c B.
@@ -17,7 +17,7 @@ kap = Sqrt[kk];
 xi = al - be kap/2;
 Dn = kap - be q si;
 
-(* ---------- 1. The potentials, Eqs. (1)-(3) ---------- *)
+(* ---------- 1. The potentials, Eqs. (17)-(19) ---------- *)
 
 m = -4 q/rr;
 ellF = EllipticF[al, m];

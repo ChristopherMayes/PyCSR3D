@@ -9,6 +9,8 @@ Yunhai Cai and Yuantao Ding
 Phys. Rev. Accel. Beams 23, 014402 – Published 9 January 2020
 https://journals.aps.org/prab/abstract/10.1103/PhysRevAccelBeams.23.014402
 
+The transverse forces and potentials in that paper (Eqs. 17, 19, 24 and 25, and the transverse parts of Eq. B7) are incorrect for the wakefield of a bunch, and are not used here. See the [derivation](https://christophermayes.github.io/PyCSR3D/derivation#sec-cai-ding).
+
 The transverse wakes use the Lorentz force with the curvature factor, as in:
 
 "Computational approaches to Coherent Synchrotron Radiation in two and three dimensions"
