@@ -18,12 +18,17 @@ The formalism is based on that of Cai and Ding [@cai2020], with the transverse f
 ## Installation
 
 ```bash
-git clone https://github.com/ChristopherMayes/PyCSR3D
-cd PyCSR3D
-pip install .
+pip install git+https://github.com/ChristopherMayes/PyCSR3D
 ```
 
-The file `environment.yml` describes a conda environment that also contains Jupyter and Matplotlib, which the notebooks need.
+This requires Python 3.11 or later. To run the notebooks as well, clone the repository and create the conda environment, which also contains Jupyter and Matplotlib:
+
+```bash
+git clone https://github.com/ChristopherMayes/PyCSR3D
+cd PyCSR3D
+conda env create -f environment.yml
+conda activate csr3d
+```
 
 ## Contents
 

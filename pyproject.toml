@@ -1,0 +1,37 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = ["setuptools>=77", "setuptools_scm[toml]>=8.0"]
+
+[project]
+name = "PyCSR3D"
+description = "Three-dimensional coherent synchrotron radiation wakefields in the steady state."
+authors = [{ name = "Christopher Mayes" }]
+readme = { file = "README.md", content-type = "text/markdown" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+classifiers = [
+  "Natural Language :: English",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = ["numba", "numpy", "scipy"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+dev = ["mpmath", "pytest", "sympy"]
+examples = ["jupyterlab", "matplotlib"]
+
+[project.urls]
+Homepage = "https://github.com/ChristopherMayes/PyCSR3D"
+Documentation = "https://christophermayes.github.io/PyCSR3D/"
+
+[tool.setuptools.packages.find]
+include = ["csr3d*"]
+
+# The version is the latest git tag
+[tool.setuptools_scm]
+version_file = "csr3d/_version.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
