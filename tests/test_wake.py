@@ -16,7 +16,7 @@ GAMMA = 500.0
 SHAPE = (65, 65, 129)
 
 
-def wake(component, rho=1.0, shape=SHAPE):
+def wake(component, rho=1.0, shape=SHAPE, offset=(0, 0, 0)):
     """Wake in 1/m^2 and the mesh vectors in units of sigma."""
     vecs = [np.linspace(-5 * SIGMA, 5 * SIGMA, n) for n in shape]
     deltas = [v[1] - v[0] for v in vecs]
@@ -29,7 +29,9 @@ def wake(component, rho=1.0, shape=SHAPE):
         source, factor = density / norm, beta2 / rho**2
     else:
         source, factor = lambda_gauss3_prime(*mesh, **sigmas) / norm, beta2 / abs(rho)
-    green = green_mesh(shape, deltas, rho=rho, gamma=GAMMA, component=component)
+    green = green_mesh(
+        shape, deltas, rho=rho, gamma=GAMMA, offset=offset, component=component
+    )
     return fftconvolve3(source, green)[0] * factor * np.prod(deltas), [
         v / SIGMA for v in vecs
     ]

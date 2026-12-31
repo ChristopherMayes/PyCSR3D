@@ -3,12 +3,24 @@ import numpy as np
 from csr3d.core import psi_phi0, psi_s, psi_x0, psi_xhat0, psi_y0
 
 
-def symmetric_vec(n, d):
+def offset_weights(shift):
     """
-    Returns a symmetric vector about 0 of length 2*n with spacing d.
-    The center = 0 is at [n-1]
+    Splits an offset into whole cells, for cubic interpolation.
+
+    Returns the first whole-cell offset, and the weights of this one and the following ones.
     """
-    return np.arange(-n + 1, n + 1, 1) * d
+    nearest = round(shift)
+    if abs(shift - nearest) < 1e-6:
+        return nearest, [1.0]
+    first = int(np.floor(shift)) - 1
+    t = shift - first
+    weights = [
+        -(t - 1) * (t - 2) * (t - 3) / 6,
+        t * (t - 2) * (t - 3) / 2,
+        -t * (t - 1) * (t - 3) / 2,
+        t * (t - 1) * (t - 2) / 6,
+    ]
+    return first, weights
 
 
 def green_mesh(
@@ -31,6 +43,11 @@ def green_mesh(
 
     gamma : float
         relativistic gamma
+
+    offset : tuple(float, float, float)
+        Position of the center of the wake mesh relative to the center of the charge mesh, in m. Default: (0, 0, 0)
+        For example, an offset of (0, 0, 1e-3) gives the wake on a mesh that is 1 mm ahead of the bunch.
+        An offset does not have to be a whole number of mesh cells.
 
     component : str
         Integrated Green functions (recommended). Convolve these with the density:
@@ -66,15 +83,20 @@ def green_mesh(
     nx, ny, nz = tuple(density_shape)
     dx, dy, dz = tuple(deltas)  # Convenience
 
+    # The Green function is singular where x, y or z is almost 0, but not exactly 0. Therefore it is only computed at
+    # whole-cell offsets, and interpolated between them at the end.
+    offsets = [offset_weights(o / delta) for o, delta in zip(offset, deltas)]
+
     # Change to internal coordinates
     dx = dx / rho
     dy = dy / rho
     dz = dz / (2 * rho)
 
     # Make an offset grid
+    # Without an offset this is symmetric about 0, which is at [n-1]
     vecs = [
-        symmetric_vec(n, delta)
-        for n, delta, o in zip(density_shape, [dx, dy, dz], offset)
+        (np.arange(-n + 1, n + len(weights)) + first) * delta
+        for n, delta, (first, weights) in zip(density_shape, [dx, dy, dz], offsets)
     ]
     vecs[0] = rho_sign * vecs[0]  # Flip sign of x
     meshes = np.meshgrid(*vecs, indexing="ij")
@@ -99,6 +121,13 @@ def green_mesh(
 
     else:
         raise ValueError(f"Unknown component: {component}")
+
+    for axis, (_, weights) in enumerate(offsets):
+        if len(weights) > 1:
+            g = np.moveaxis(green, axis, 0)
+            size = len(g) - len(weights) + 1
+            g = sum(w * g[i : i + size] for i, w in enumerate(weights))
+            green = np.moveaxis(g, 0, axis)
 
     return green
 
