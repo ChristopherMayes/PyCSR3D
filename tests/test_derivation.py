@@ -88,7 +88,7 @@ def test_transverse_potentials(component, part):
 
 
 def test_results_as_written_in_the_document():
-    """Eqs. 2 and 3 of docs/derivation.md"""
+    """Eqs. 18 and 19 of docs/derivation.md"""
     d = r**2 + 4 * q
     u_minus, u_plus = q**2 - 1 - y**2, q**2 - 1 + y**2
     g = 2 * q - beta**2 * a

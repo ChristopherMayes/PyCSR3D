@@ -58,7 +58,7 @@ def main():
         axes, (psi_s, psi_x, psi_y), (r"$\psi_s$", r"$\psi_x$", r"$\psi_y$")
     ):
         ax.axhline(0, color="#7b8794", lw=0.8)
-        # psi_x in the code is Eq. 2 plus 1/beta
+        # psi_x in the code is Eq. 18 plus 1/beta
         constant = 1 / np.sqrt(1 - 1 / GAMMA**2) if psi is psi_x else 0.0
         ax.plot(xi, psi(X, Y, xi, GAMMA) - constant, color=LINE, lw=2)
         ax.set_ylabel(name, rotation=0, fontsize=16, labelpad=16, va="center")
