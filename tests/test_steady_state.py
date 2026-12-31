@@ -155,6 +155,55 @@ def test_apply(P):
     assert np.all(np.isfinite(csr.force()))
 
 
+def test_interactive(P):
+    """The short import, and the keys that the tab key offers"""
+    import csr3d
+
+    assert csr3d.SteadyStateCSR3D is SteadyStateCSR3D
+    assert "SteadyStateCSR3D" in dir(csr3d)
+    with pytest.raises(AttributeError):
+        csr3d.unknown
+    csr = SteadyStateCSR3D(P, rho=1.0)
+    for key in csr._ipython_key_completions_():
+        assert csr[key].shape == (P.n_particle,)
+
+
+@pytest.mark.parametrize("plane", ["zx", "xy", [(0, 0, 2), (1, 1, 0)]])
+def test_map(plane):
+    """Each pixel is the force at its position, also away from the center and in a tilted plane"""
+    pytest.importorskip("matplotlib").use("Agg")
+    csr = SteadyStateCSR3D(group(2000), rho=1.0)
+    center = np.array([1e-6, 2e-6, -3e-6])
+    where = dict(zip("xyz", center))
+    fig = csr.plot_map("Fx", plane, **where, n=5, sigmas=1, return_figure=True)
+    ax = fig.axes[0]
+    image = ax.collections[0].get_array().reshape(5, 5)
+
+    axes = dict(zip("xyz", np.eye(3))) if isinstance(plane, str) else None
+    a, b = [axes[k] if axes else np.divide(k, np.linalg.norm(k)) for k in plane]
+    cov = csr.particles.cov("x", "y", "z")
+    corner = center + a * np.sqrt(a @ cov @ a) - b * np.sqrt(b @ cov @ b)
+    # The image is in units with an SI prefix
+    expected = csr.force_at(*corner)[0] / csr.force_at(*center)[0]
+    np.testing.assert_allclose(image[0, -1] / image[2, 2], expected, rtol=1e-6)
+
+
+def test_map_arguments(P):
+    csr = SteadyStateCSR3D(P, rho=1.0)
+    for plane in (
+        "xx",
+        "x",
+        "xyz",
+        "ab",
+        [(1, 0, 0), (1, 1, 0)],
+        [(0, 0, 0), (1, 0, 0)],
+    ):
+        with pytest.raises(ValueError):
+            csr.plot_map("Fx", plane)
+    with pytest.raises(ValueError, match="outside"):
+        csr.plot_map("Fx", y=1e-3)
+
+
 def test_not_ready(P):
     """Lost particles are left out, and the others are drifted to the same time without changing the original"""
     P.status = np.where(np.arange(200) < 150, 1, 0)

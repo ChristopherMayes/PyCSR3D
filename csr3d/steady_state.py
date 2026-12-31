@@ -28,9 +28,11 @@ class SteadyStateCSR3D:
     Everything is calculated when it is first needed.
 
     Example:
+        from csr3d import SteadyStateCSR3D
+
         csr = SteadyStateCSR3D(P, rho=1.0)
-        csr.plot("Fx")
-        csr.plot("Fx", method="both")
+        csr.plot("Fz")
+        csr.plot("Fz", method="both")
         index, force = csr.sample(1000)
         P2 = csr.apply(length=0.1)
 
@@ -114,6 +116,10 @@ class SteadyStateCSR3D:
         if key in KEYS:
             return self.force()[KEYS.index(key)]
         return self.particles[key]
+
+    def _ipython_key_completions_(self):
+        """For the tab key after csr[' in IPython and Jupyter"""
+        return [*KEYS, *COORDINATES]
 
     def force_at(self, x, y, z, method="mesh"):
         """
@@ -230,14 +236,15 @@ class SteadyStateCSR3D:
     def _interpolated(self, *position):
         low, deltas, force = self._calculate_mesh()
         position = np.broadcast_arrays(*self._rotated(*position))
-        cells = [(v - a) / d for v, a, d in zip(position, low, deltas)]
+        shape = position[0].shape
+        cells = [(v.ravel() - a) / d for v, a, d in zip(position, low, deltas)]
         # The particles at the edges can be outside by the rounding error
         cells = [
             np.where(abs(u - np.clip(u, 0, n - 1)) < 1e-6, np.clip(u, 0, n - 1), u)
             for u, n in zip(cells, self.mesh_shape)
         ]
         force = [map_coordinates(f, cells, order=1, cval=np.nan) for f in force]
-        return np.array(self._rotated(*force, sign=-1))
+        return np.array(self._rotated(*force, sign=-1)).reshape(3, *shape)
 
     # ----------------------------------------------
     # Plots
@@ -317,6 +324,9 @@ class SteadyStateCSR3D:
         key="Fz",
         plane="zx",
         *,
+        x=None,
+        y=None,
+        z=None,
         method="mesh",
         n=101,
         sigmas=4,
@@ -324,15 +334,25 @@ class SteadyStateCSR3D:
         return_figure=False,
     ):
         """
-        Plot a map of the force through the center of the bunch, on test particles with its average momentum.
+        Plot a map of the force in any plane, on test particles with the average momentum of the bunch.
+
+        Examples:
+            csr.plot_map("Fx")                                # through the center of the bunch
+            csr.plot_map("Fy", "zx", y=20e-6)                 # 20 um above the axis
+            csr.plot_map("Fz", "xy", z=-30e-6)                # across the tail
+            csr.plot_map("Fx", [(0, 0, 1), (1, 1, 0)])        # tilted by 45 degrees
 
         Parameters
         ----------
         key : str
             'Fx', 'Fy' or 'Fz'
 
-        plane : str
-            The horizontal and the vertical axis, such as 'zx' or 'xy'
+        plane : str or pair of vectors
+            The horizontal and the vertical axis of the map, such as 'zx' or 'xy'. For a tilted plane give the x, y and
+            z components of two perpendicular directions. They do not have to be normalized.
+
+        x, y, z : float
+            Center of the map in m, which the plane goes through. Default: the average position of the bunch
 
         method : str
             'mesh' or 'particles'
@@ -341,7 +361,7 @@ class SteadyStateCSR3D:
             Number of points along each axis
 
         sigmas : float
-            Half of the width of the map, in rms sizes of the bunch
+            Half of the width of the map, in rms sizes of the bunch along each axis
 
         ax, return_figure
             As for plot
@@ -349,12 +369,17 @@ class SteadyStateCSR3D:
         _check_method(method)
         ax = ax or _new_axes()
         P = self.particles
-        u, v = [
-            P.avg(k) + sigmas * P.std(k) * np.linspace(-1, 1, n) for k in tuple(plane)
-        ]
-        position = {k: P.avg(k) for k in "xyz"}
-        position[plane[0]], position[plane[1]] = np.meshgrid(u, v)
-        force = self.force_at(**position, method=method)[KEYS.index(key)]
+        axes, names = _plane_axes(plane)
+        given = dict(x=x, y=y, z=z)
+        center = np.array([P.avg(k) if v is None else v for k, v in given.items()])
+        width = sigmas * np.sqrt(np.einsum("ai,ij,aj->a", axes, P.cov(*"xyz"), axes))
+        du, dv = width[:, None] * np.linspace(-1, 1, n)
+        u, v = axes[0] @ center + du, axes[1] @ center + dv
+        grid = np.meshgrid(du, dv)
+        position = center[:, None, None] + np.tensordot(axes, grid, axes=(0, 0))
+        force = self.force_at(*position, method=method)[KEYS.index(key)]
+        if np.isnan(force).all():
+            raise ValueError("The map is outside of the mesh. Use method='particles'")
 
         u, _, pu = _nice(u)
         v, _, pv = _nice(v)
@@ -369,8 +394,10 @@ class SteadyStateCSR3D:
             rasterized=True,
         )
         ax.figure.colorbar(image, ax=ax, label=f"$F_{key[1]}$ ({prefix}eV/m)")
-        ax.set_xlabel(f"{plane[0]} ({pu}m)")
-        ax.set_ylabel(f"{plane[1]} ({pv}m)")
+        ax.set_xlabel(f"{names[0]} ({pu}m)")
+        ax.set_ylabel(f"{names[1]} ({pv}m)")
+        moved = [(k, *_nice([v])) for k, v in given.items() if v is not None]
+        ax.set_title(", ".join(f"{k} = {v[0]:.4g} {p}m" for k, v, _, p in moved))
         return ax.figure if return_figure else None
 
     def __repr__(self):
@@ -401,6 +428,26 @@ def deposit(cells, weights, shape):
 def _check_method(method):
     if method not in ("mesh", "particles"):
         raise ValueError(f"Unknown method: {method}")
+
+
+def _plane_axes(plane):
+    """Two unit vectors in the plane, with the shape (2, 3), and their names"""
+    try:
+        if isinstance(plane, str):
+            axes = np.array([np.eye(3)["xyz".index(k)] for k in plane])
+            names = tuple(plane)
+        else:
+            axes = np.array(plane, dtype=float)
+            axes /= np.linalg.norm(axes, axis=1, keepdims=True)
+            names = ["along ({:.3g}, {:.3g}, {:.3g})".format(*(a + 0.0)) for a in axes]
+        valid = axes.shape == (2, 3) and abs(axes[0] @ axes[1]) < 1e-6
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValueError(
+            "The plane must be two different axes such as 'zx', or two perpendicular vectors"
+        )
+    return axes, names
 
 
 def _new_axes():
