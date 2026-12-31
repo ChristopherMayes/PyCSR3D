@@ -153,9 +153,10 @@ F_x \equiv q\,(E_x - \beta c B_y) = -\frac{\partial}{\partial x}\Big[q\,(\phi - 
 ```{math}
 :label: eq-fy-es
 
-F_y \equiv q\,(E_y + \beta c B_x) = -\frac{\partial}{\partial y}\Big[q\,(\phi - \beta cA_s)\Big],
-\qquad
-E_s = -\frac{1}{2q}\frac{\partial}{\partial\xi}\Big(\phi - \beta q\,cA_s\Big),
+\begin{aligned}
+F_y \equiv q\,(E_y + \beta c B_x) &= -\frac{\partial}{\partial y}\Big[q\,(\phi - \beta cA_s)\Big], \\[4pt]
+E_s &= -\frac{1}{2q}\frac{\partial}{\partial\xi}\Big(\phi - \beta q\,cA_s\Big),
+\end{aligned}
 ```
 
 where the derivatives with respect to $x$ and $y$ are taken at fixed ξ. The longitudinal field and the vertical force are each a derivative of a single function. The horizontal force has two additional terms. The first is the scalar potential $\phi$ itself, and the second vanishes on the orbit.
