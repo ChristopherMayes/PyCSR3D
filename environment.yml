@@ -3,7 +3,7 @@ name: csr3d
 channels:
   - conda-forge
 dependencies:
-  - python=3
+  - python>=3.11
   - scipy
   - numpy
   - numba
@@ -15,9 +15,8 @@ dependencies:
   # For the tests
   - pytest
   - sympy
-  # For the comparisons in the notebooks
+  # This package, and PyCSR2D for the comparisons in the notebooks
   - pip
   - pip:
-    - git+https://github.com/ChristopherMayes/PyCSR3D
+    - -e .
     - git+https://github.com/weiyuanlou/PyCSR2D
-

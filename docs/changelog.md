@@ -9,3 +9,5 @@ title: Changelog
 - `'x'`, `'xhat'` and `'y'` are now the potentials of the forces in `'Fx_IGF'` and `'Fy_IGF'`. In v0.2.0 they were the potentials of Cai and Ding, which are for a [different force](#sec-cai-ding).
 - `Fx_case_B_Chris` and `Fy_case_B_Chris` are now `Fx_case_B` and `Fy_case_B`. The old names still work. In v0.2.0 the name `Fx_case_B` was Eq. 17 of Cai and Ding, which is a different force without space charge, so code that called it gets different values.
 - `IGF_z` takes a potential and the cell size in $z$ only, as `IGF_z(potential, x, y, z, dz, gamma, *args)`. In v0.2.0 it was `IGF_z(func, x, y, z, dx, dy, dz, gamma)`.
+- The package requires Python 3.11 or later, and only NumPy, SciPy and Numba. Matplotlib, h5py and mpmath are no longer installed with it.
+- `csr3d.__version__` is new.

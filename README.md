@@ -39,6 +39,12 @@ www.github.com/weiyuanlou/PyCSR2D
 ## Installation
 
 ```bash
+pip install git+https://github.com/ChristopherMayes/PyCSR3D
+```
+
+To develop the package or run the notebooks, clone this repository and use the conda environment:
+
+```bash
 conda env create -f environment.yml
 conda activate csr3d
 ```

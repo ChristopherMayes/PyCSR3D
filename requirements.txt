@@ -1,6 +1,0 @@
-scipy
-numpy
-numba
-matplotlib
-h5py
-mpmath
