@@ -1,5 +1,6 @@
 import numpy as np
 
+
 def gauss(x, sigma=1, mu=0): 
     return 1/(sigma * np.sqrt(2 * np.pi)) * np.exp( - (x - mu)**2 / (2 * sigma**2) )
 

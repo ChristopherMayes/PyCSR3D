@@ -1,8 +1,7 @@
 import numpy as np
-
+import scipy.constants
 from scipy.signal import savgol_filter
 
-import scipy.constants
 mec2 = scipy.constants.value("electron mass energy equivalent in MeV") * 1e6
 c_light = scipy.constants.c
 e_charge = scipy.constants.e

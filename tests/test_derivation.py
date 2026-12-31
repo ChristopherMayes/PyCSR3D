@@ -8,7 +8,7 @@ import pytest
 
 sp = pytest.importorskip('sympy')
 
-from csr3d import core
+from csr3d import core  # noqa: E402
 
 x, y, beta, c, s, kappa, F, E, r = sp.symbols('x y beta c s kappa F E r')   # c, s = cos, sin of 2 alpha. r^2 = x^2 + y^2
 q = 1 + x

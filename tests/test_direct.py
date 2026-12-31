@@ -8,7 +8,6 @@ from functools import lru_cache
 
 import numpy as np
 import pytest
-
 from test_wake import GAMMA, SIGMA, wake
 
 

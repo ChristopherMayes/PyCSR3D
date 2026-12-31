@@ -1,7 +1,7 @@
-from numba import vectorize, float64, njit
 # For special functions
-from numba.extending import get_cython_function_address
 import ctypes
+
+from numba.extending import get_cython_function_address
 
 # Include special functions for Numba
 #

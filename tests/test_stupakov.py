@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 from scipy.integrate import quad
 from scipy.special import exp1
-
 from test_wake import GAMMA, SIGMA, wake
 
 
@@ -25,7 +24,10 @@ def eq42(x, z, kappa=1.):
     t = x**2/(2*SIGMA**2)
     G = np.euler_gamma - np.log(2) if t == 0 else -np.log(2*t) - exp1(t)
     local = line_density(z)*kappa*(-2/3*np.log(kappa*SIGMA) + 2*np.log(2) - 2 + np.log(3)/3 + G)
-    integrand = lambda s: np.log(s)*(slope(z - s*SIGMA)/3 - slope(z + s*SIGMA))*SIGMA
+
+    def integrand(s):
+        return np.log(s)*(slope(z - s*SIGMA)/3 - slope(z + s*SIGMA))*SIGMA
+
     return local + kappa*(quad(integrand, 0, 1)[0] + quad(integrand, 1, 12)[0])
 
 

@@ -24,8 +24,11 @@ def fftconvolve3(rho, *greens):
     """
 
     # FFT Configuration
-    fft  = lambda x: sp_fft.fftn(x,  overwrite_x=True)
-    ifft = lambda x: sp_fft.ifftn(x, overwrite_x=True)    
+    def fft(x):
+        return sp_fft.fftn(x, overwrite_x=True)
+
+    def ifft(x):
+        return sp_fft.ifftn(x, overwrite_x=True)
     
     # Place rho in double-sized array. Should match the shape of green
     nx, ny, nz = rho.shape

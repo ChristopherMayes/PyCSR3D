@@ -1,6 +1,6 @@
 import numpy as np
 
-from csr3d.core import psi_x0, psi_xhat0,  psi_y0, psi_s, psi_phi0
+from csr3d.core import psi_phi0, psi_s, psi_x0, psi_xhat0, psi_y0
 
 
 def symmetric_vec(n, d):

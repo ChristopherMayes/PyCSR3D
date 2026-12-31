@@ -1,19 +1,10 @@
 
-from numba import vectorize, float64, njit
-
 import numpy as np
-import scipy.special as ss
-
-import csr3d.special as my_ss
-
-
-
+from numba import float64, njit, vectorize
+from numpy import abs, cbrt, cos, sign, sin, sqrt
 from scipy.optimize import root_scalar
 
-from numpy import abs, sin, cos, real, exp, pi, cbrt, sqrt, sign
-import scipy.special as ss
-
-
+import csr3d.special as my_ss
 
 #----------------------------------------------
 # Alpha calc (old method)
@@ -79,8 +70,6 @@ def old_alpha(x, y, z, gamma):
     
     """
     
-    beta2 = 1-1/gamma**2
-    
     on_x_axis = z == 0
     # Check for scalar, then return the normal functions
     if not isinstance(z, np.ndarray):
@@ -126,7 +115,8 @@ def alpha_exact(x, y, z, gamma):
     beta = sqrt(1-1/gamma**2)
     
 
-    f = lambda a: a - beta/2*np.sqrt(x**2 + y**2 + 4*(1+x)*np.sin(a)**2 ) - z
+    def f(a):
+        return a - beta/2*np.sqrt(x**2 + y**2 + 4*(1+x)*np.sin(a)**2 ) - z
     
     res = root_scalar(f, bracket=(-1,1))
     
@@ -304,7 +294,6 @@ def psi_phi(x, y, z, gamma):
     """
         
     beta2 = 1-1/gamma**2
-    beta = sqrt(beta2)
     
     alp = alpha(x, y, z, gamma)
     xy2 = x**2 + y**2 
