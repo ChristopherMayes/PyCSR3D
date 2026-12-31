@@ -180,16 +180,16 @@ def _sum(particles, points, gamma, rho, weights, mc2, backend, fields):
 @njit(error_model="numpy", inline="always")
 def _trig(th):
     """1 - sin(th)/th, 1 - (sin(th/2)/(th/2))^2, (1 - cos(th))/th, sin(th), 1 - cos(th)"""
+    t = th * th
+    if t < 0.25:  # nearly always. The series are faster than sin and cos.
+        g1 = 1 - t * (1 / 42) * (1 - t * (1 / 72) * (1 - t * (1 / 110)))
+        g1 = t * (1 / 6) * (1 - t * (1 / 20) * g1)
+        g2 = 1 - t * (1 / 56) * (1 - t * (1 / 90) * (1 - t * (1 / 132)))
+        g2 = t * (1 / 12) * (1 - t * (1 / 30) * g2)
+        return g1, g2, th / 2 * (1 - g2), th * (1 - g1), t / 2 * (1 - g2)
     sh, ch = math.sin(th / 2), math.cos(th / 2)
     sn, vc = 2 * sh * ch, 2 * sh * sh
-    t = th * th
-    if t < 0.25:
-        g1 = t / 6 * (1 - t / 20 * (1 - t / 42 * (1 - t / 72 * (1 - t / 110))))
-        g2 = t / 12 * (1 - t / 30 * (1 - t / 56 * (1 - t / 90 * (1 - t / 132))))
-    else:
-        g1 = 1 - sn / th
-        g2 = 1 - (2 * sh / th) ** 2
-    return g1, g2, vc / th, sn, vc
+    return 1 - sn / th, 1 - (2 * sh / th) ** 2, vc / th, sn, vc
 
 
 @njit(error_model="numpy", inline="always")
@@ -233,7 +233,7 @@ def _retarded(a, b, y, K, ig2, bp, by):
         if not step < 0.75 * s:  # also if D = 0
             step = 0.75 * s
         s -= step
-        if abs(step) < 1e-12 * s:
+        if abs(step) < 1e-8 * s:  # the error is far smaller than the last step
             return s
 
     # The distance to the particle changes by less than beta*s
@@ -283,8 +283,7 @@ def sum_particles(sx, sy, sz, sux, suy, sus, weight, points, irho, radius, ig0, 
                 c, q = (us / up, ux / up) if up > 0 else (1.0, 0.0)
 
                 # Observation point, from the axes of the bend at the particle to those along its velocity
-                sh, ch = math.sin(z * irho / 2), math.cos(z * irho / 2)
-                sn, vc = 2 * sh * ch, 2 * sh * sh
+                _, _, _, sn, vc = _trig(z * irho)
                 cs = 1 - vc
                 as_, bs = (radius + ox) * sn, x - (radius + ox) * vc
                 a, b = as_ * c + bs * q, bs * c - as_ * q
@@ -297,12 +296,13 @@ def sum_particles(sx, sy, sz, sux, suy, sus, weight, points, irho, radius, ig0, 
                 cth = 1 - vth
                 D = s * (ig2 + bp * bp * g1) - bp * (a * cth + b * sth) - by * y
                 A = ig2 + bp * K * (a * sth - b * cth) + bp * bp * vth
-                w = weight[k * iw] / (D * D * D)
+                iD, is_ = 1 / D, 1 / s
+                w = weight[k * iw] * iD * iD * iD
                 acc = s * D * bp * K
                 Eu = w * ((a + bp * s * (vth - g1)) * A - acc * sth)
                 En = w * ((b + bp * s * (g3 - sth)) * A + acc * cth)
                 Ey = w * y * A
-                nu, nn, ny = a / s + bp * (1 - g1), b / s + bp * g3, y / s + by
+                nu, nn, ny = a * is_ + bp * (1 - g1), b * is_ + bp * g3, y * is_ + by
 
                 if fields:
                     Es, Ex = Eu * dc + En * dq, En * dc - Eu * dq
@@ -321,7 +321,7 @@ def sum_particles(sx, sy, sz, sux, suy, sus, weight, points, irho, radius, ig0, 
                     else:
                         du = bp - tu
                     m = (ig2 + ig0 + du * du + tn * tn + by * by) / 2
-                    m += tu * bp * g1 - tn * bp * g3 - (tu * a + tn * b) / s
+                    m += tu * bp * g1 - tn * bp * g3 - (tu * a + tn * b) * is_
                     power = tu * Eu + tn * En
                     Fu, Fn = Eu * m + nu * power, En * m + nn * power
                     t0 += Fn * dc - Fu * dq
@@ -336,6 +336,9 @@ def sum_particles(sx, sy, sz, sux, suy, sus, weight, points, irho, radius, ig0, 
 
 # ----------------------------------------------
 # GPU
+#
+# Memory is slow compared to arithmetic. Threads that run together must read the same or adjacent particles, which here
+# are those with consecutive thread indices. Divisions, sin, cos and pow are also slow.
 #
 # The same C-like source is compiled for Metal and for CUDA. Metal has no double precision, so every constant must
 # end in f. For the same reason each GPU thread returns its partial sum, and these are added in double precision.
@@ -352,17 +355,20 @@ struct Trig { float g1, g2, g3, sn, vc; };
 
 FUNCTION Trig trig(float th) {
     Trig r;
-    float sh = sin(0.5f*th), ch = cos(0.5f*th), t = th*th;
-    r.sn = 2.0f*sh*ch;
-    r.vc = 2.0f*sh*sh;
-    r.g3 = r.vc/th;
+    float t = th*th;
     if (t < 0.25f) {
-        r.g1 = t/6.0f*(1.0f - t/20.0f*(1.0f - t/42.0f*(1.0f - t/72.0f)));
-        r.g2 = t/12.0f*(1.0f - t/30.0f*(1.0f - t/56.0f*(1.0f - t/90.0f)));
+        r.g1 = t*(1.0f/6.0f)*(1.0f - t*(1.0f/20.0f)*(1.0f - t*(1.0f/42.0f)*(1.0f - t*(1.0f/72.0f))));
+        r.g2 = t*(1.0f/12.0f)*(1.0f - t*(1.0f/30.0f)*(1.0f - t*(1.0f/56.0f)*(1.0f - t*(1.0f/90.0f))));
+        r.g3 = 0.5f*th*(1.0f - r.g2);
+        r.sn = th*(1.0f - r.g1);
+        r.vc = 0.5f*t*(1.0f - r.g2);
     } else {
-        float h = 2.0f*sh/th;
+        float sh = sin(0.5f*th), ch = cos(0.5f*th), h = 2.0f*sh/th;
+        r.sn = 2.0f*sh*ch;
+        r.vc = 2.0f*sh*sh;
         r.g1 = 1.0f - r.sn/th;
         r.g2 = 1.0f - h*h;
+        r.g3 = r.vc/th;
     }
     return r;
 }
@@ -379,20 +385,20 @@ FUNCTION Cone light_cone(float s, float a, float b, float y, float K, float ig2,
 
 FUNCTION float retarded(float a, float b, float y, float K, float ig2, float bp, float by) {
     float d2 = a*a + b*b + y*y;
-    float c4 = bp*bp*K*K/12.0f;
+    float r4 = 12.0f*(1.0f/(bp*bp*K*K));
     float c2 = ig2 - bp*K*b;
     float c1 = bp*a + by*y;
-    float s = sqrt(sqrt(3.0f*d2/c4));
-    if (c1 > 0.0f) s = max(s, pow(6.0f*c1/c4, 1.0f/3.0f));
+    float s = sqrt(sqrt(3.0f*d2*r4));
+    if (c1 > 0.0f) s = max(s, exp2(log2(6.0f*c1*r4)*(1.0f/3.0f)));
     if (c2 < 0.0f) {
-        s = max(s, sqrt(-3.0f*c2/c4));
+        s = max(s, sqrt(-3.0f*c2*r4));
     } else if (c2 > 0.0f) {
         float root = sqrt(c1*c1 + c2*d2);
-        s = min(s, c1 > 0.0f ? (c1 + root)/c2 : d2/(root - c1));
+        s = min(s, c1 > 0.0f ? (c1 + root)*(1.0f/c2) : d2*(1.0f/(root - c1)));
     }
     for (int i = 0; i < 16; i++) {
         Cone c = light_cone(s, a, b, y, K, ig2, bp, by, d2);
-        float ds = c.f/(2.0f*c.D);
+        float ds = 0.5f*c.f*(1.0f/c.D);
         if (!(ds < 0.75f*s)) ds = 0.75f*s;
         s -= ds;
         if (fabs(ds) < 3e-6f*s) return s;
@@ -409,50 +415,50 @@ FUNCTION float retarded(float a, float b, float y, float K, float ig2, float bp,
 """
 
 GPU_SOURCE = """
-    unsigned int start = sizes[0], stop = sizes[1], nchunk = sizes[2], npoint = sizes[3], chunk = sizes[4];
-    if (thread_index >= nchunk*npoint) return;
-    unsigned int i = thread_index/nchunk, j = thread_index%nchunk;
-    unsigned int k = start + j*chunk;
-    unsigned int end = min(stop, k + chunk);
+    unsigned int start = sizes[0], stop = sizes[1], nthread = sizes[2], npoint = sizes[3];
+    unsigned int chunk = sizes[4], stride = sizes[5];
+    if (thread_index >= nthread*npoint) return;
+    unsigned int i = thread_index%npoint, j = thread_index/npoint;
+    unsigned int k = start + j/stride*chunk + j%stride;
+    unsigned int end = min(stop, start + (j/stride + 1u)*chunk);
 
     float irho = parameters[0], radius = parameters[1], ig0 = parameters[2];
-    float beta0 = sqrt(1.0f - ig0);
+    float beta0 = sqrt(1.0f - ig0), K0 = beta0*irho/sqrt(ig0);
     float ox = points[3*i], oy = points[3*i + 1], oz = points[3*i + 2];
 
     float total[6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     while (k < end) {
         // Short partial sums, to keep the rounding error small
         float t[6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-        unsigned int next = min(end, k + 64u);
-        for (; k < next; k++) {
+        unsigned int next = min(end, k + 64u*stride);
+        for (; k < next; k += stride) {
             float x = ox - sx[k], y = oy - sy[k], z = oz - sz[k];
             if (x == 0.0f && y == 0.0f && z == 0.0f) continue;
-            float ux = sux[k*sizes[5]], uy = suy[k*sizes[6]], us = sus[k*sizes[7]];
+            float ux = sux[k*sizes[6]], uy = suy[k*sizes[7]], us = sus[k*sizes[8]];
 
-            float up = sqrt(ux*ux + us*us);
-            float ig2 = 1.0f/(1.0f + up*up + uy*uy);
-            float ig = sqrt(ig2);
-            float bp = up*ig, by = uy*ig;
-            float K = beta0*irho*ig/sqrt(ig0);
-            float c = up > 0.0f ? us/up : 1.0f, q = up > 0.0f ? ux/up : 0.0f;
+            float up2 = ux*ux + us*us, iup = rsqrt(up2), up = up2 > 0.0f ? up2*iup : 0.0f;
+            float ig = rsqrt(1.0f + up2 + uy*uy), ig2 = ig*ig;
+            float bp = up*ig, by = uy*ig, K = K0*ig;
+            float c = up > 0.0f ? us*iup : 1.0f, q = up > 0.0f ? ux*iup : 0.0f;
 
-            float sh = sin(0.5f*z*irho), ch = cos(0.5f*z*irho);
-            float sn = 2.0f*sh*ch, vc = 2.0f*sh*sh, cs = 1.0f - vc;
-            float as = (radius + ox)*sn, bs = x - (radius + ox)*vc;
+            Trig v = trig(z*irho);
+            float cs = 1.0f - v.vc;
+            float as = (radius + ox)*v.sn, bs = x - (radius + ox)*v.vc;
             float a = as*c + bs*q, b = bs*c - as*q;
-            float dc = cs*c - sn*q, dq = -(sn*c + cs*q);
+            float dc = cs*c - v.sn*q, dq = -(v.sn*c + cs*q);
 
             float s = retarded(a, b, y, K, ig2, bp, by);
             Trig r = trig(K*s);
             float cth = 1.0f - r.vc;
             float D = s*(ig2 + bp*bp*r.g1) - bp*(a*cth + b*r.sn) - by*y;
             float A = ig2 + bp*K*(a*r.sn - b*cth) + bp*bp*r.vc;
-            float w = weight[k*sizes[8]]/D/D/D;
+            float iD = 1.0f/D, is = 1.0f/s;
+            float w = weight[k*sizes[9]]*iD*iD*iD;
             float acc = s*D*bp*K;
             float Eu = w*((a + bp*s*(r.vc - r.g1))*A - acc*r.sn);
             float En = w*((b + bp*s*(r.g3 - r.sn))*A + acc*cth);
             float Ey = w*y*A;
-            float nu = a/s + bp*(1.0f - r.g1), nn = b/s + bp*r.g3, ny = y/s + by;
+            float nu = a*is + bp*(1.0f - r.g1), nn = b*is + bp*r.g3, ny = y*is + by;
 
             if (FIELDS) {
                 float Es = Eu*dc + En*dq, Ex = En*dc - Eu*dq;
@@ -465,9 +471,9 @@ GPU_SOURCE = """
                 t[5] += nx*Ey - ny*Ex;
             } else {
                 float tu = beta0*dc, tn = beta0*dq;
-                float du = tu > 0.0f ? ((ig0 - ig2) + tn*tn - by*by)/(bp + tu) : bp - tu;
+                float du = tu > 0.0f ? ((ig0 - ig2) + tn*tn - by*by)*(1.0f/(bp + tu)) : bp - tu;
                 float m = 0.5f*(ig2 + ig0 + du*du + tn*tn + by*by);
-                m += tu*bp*r.g1 - tn*bp*r.g3 - (tu*a + tn*b)/s;
+                m += tu*bp*r.g1 - tn*bp*r.g3 - (tu*a + tn*b)*is;
                 float power = tu*Eu + tn*En;
                 float Fu = Eu*m + nu*power, Fn = En*m + nn*power;
                 t[0] += Fn*dc - Fu*dq;
@@ -523,11 +529,15 @@ def _sum_gpu(*arguments):
         for first in range(0, npoint, 4096):
             group = points[:, first : first + 4096]
             m = group.shape[1]
-            step = max(1, PAIRS // m // CHUNK) * CHUNK
+            # Threads with consecutive indices are at different points for the same particle. If there are fewer points
+            # than threads that run together, they also take different particles, that are adjacent in memory.
+            stride = 1 if m >= 32 else 32
+            chunk = CHUNK * stride
+            step = max(1, PAIRS // m // chunk) * chunk
             for start in range(0, n, step):
                 stop = min(n, start + step)
-                nchunk = -(-(stop - start) // CHUNK)
-                sizes = [start, stop, nchunk, m, CHUNK, *strides]
+                nthread = -(-(stop - start) // chunk) * stride
+                sizes = [start, stop, nthread, m, chunk, stride, *strides]
                 (part,) = kernel(
                     inputs=[
                         *source,
@@ -536,10 +546,10 @@ def _sum_gpu(*arguments):
                         mx.array(sizes, dtype=mx.uint32),
                     ],
                     template=[("FIELDS", fields), ("NOUT", nout)],
-                    grid=(nchunk * m, 1, 1),
-                    threadgroup=(64, 1, 1),
-                    output_shapes=[(m, nchunk, nout)],
+                    grid=(nthread * m, 1, 1),
+                    threadgroup=(128, 1, 1),
+                    output_shapes=[(nthread, m, nout)],
                     output_dtypes=[mx.float32],
                 )
-                out[:, first : first + m] += np.array(part).sum(axis=1, dtype=float).T
+                out[:, first : first + m] += np.array(part).sum(axis=0, dtype=float).T
     return out
