@@ -49,6 +49,8 @@ conda activate csr3d
 python -m pytest tests
 ```
 
+The tests compare the kernels with exact Liénard-Wiechert fields. They compare the wake of a Gaussian bunch with a direct sum of those fields, with the LW3D code, and with the analytic force of Stupakov, [PRAB 25, 014401](https://doi.org/10.1103/PhysRevAccelBeams.25.014401).
+
 ## Citing PyCSR3D
 
 If you use `PyCSR3D` for your research, please consider adding the following citation to your publications.
