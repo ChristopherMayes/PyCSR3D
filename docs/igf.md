@@ -7,7 +7,7 @@ The force of a point charge varies rapidly close to the origin, and a grid that 
 The same is true here for the integral along the bunch. It is the difference of the potential between the two ends of the cell, so the integrated Green function is
 
 $$
-G(x, y, \xi) = \frac{\psi(x, y, \xi + h/2) - \psi(x, y, \xi - h/2)}{2h}.
+G(x, y, \xi) = \frac{\psi(x, y, \xi + h/2) - \psi(x, y, \xi - h/2)}{2h},
 $$ (eq-igf)
 
 where $\psi$ is one of the [three potentials](#eq-psi-s) and $h = \Delta z/2\rho$ is the scaled size of the cell. This is exact. It requires no numerical integration, and no derivative of the density. Note that the integration is along $z$ only, and not over the transverse dimensions of the cell.
