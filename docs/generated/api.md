@@ -144,8 +144,8 @@ particle has no force on another one at exactly the same position.
 Parameters
 ----------
 test_particles : ParticleGroup or sequence of arrays
-    The same as particles, and of the same species. Arrays are broadcast together. All particles of a
-    ParticleGroup are used, so that the result has the same order.
+    The same as particles, and of the same species and at the same time. Arrays are broadcast together.
+    All particles of a ParticleGroup are used, so that the result has the same order.
 
 Returns
 -------

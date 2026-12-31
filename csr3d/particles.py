@@ -119,8 +119,8 @@ def particle_force(
     Parameters
     ----------
     test_particles : ParticleGroup or sequence of arrays
-        The same as particles, and of the same species. Arrays are broadcast together. All particles of a
-        ParticleGroup are used, so that the result has the same order.
+        The same as particles, and of the same species and at the same time. Arrays are broadcast together.
+        All particles of a ParticleGroup are used, so that the result has the same order.
 
     Returns
     -------
@@ -132,6 +132,7 @@ def particle_force(
     if _is_group(test_particles):
         if test_particles.species != species:
             raise ValueError("The test particles are of a different species")
+        _check_time(*filter(_is_group, (particles, test_particles)))
         test = [getattr(test_particles, k) for k in COORDINATES]
     else:
         test = _check(test_particles, COORDINATES)
@@ -216,6 +217,13 @@ def _is_group(particles):
     return hasattr(particles, "species") and hasattr(particles, "weight")
 
 
+def _check_time(*groups):
+    """All particles that are alive must be at the same time. The others can have stopped at any time."""
+    t = np.concatenate([group.t[group.status == 1] for group in groups])
+    if t.size and np.ptp(t) > 0:
+        raise ValueError("The particles are not at the same time. Use drift_to_t()")
+
+
 def _unpack(particles, weights, species):
     """Coordinates, weights and species of a ParticleGroup or of arrays"""
     if not _is_group(particles):
@@ -224,9 +232,8 @@ def _unpack(particles, weights, species):
         return _check(particles, COORDINATES), weights, species
     if weights is not None:
         raise ValueError("A ParticleGroup has its own weights")
+    _check_time(particles)
     alive = particles.status == 1
-    if np.ptp(particles.t[alive]) > 0:
-        raise ValueError("The particles are not at the same time. Use drift_to_t()")
     source = [getattr(particles, k) for k in (*COORDINATES, "weight")]
     if not np.all(alive):
         source = [v[alive] for v in source]

@@ -286,8 +286,21 @@ def test_particle_group():
     )
     with pytest.raises(ValueError, match="own weights"):
         particle_fields(P, points, 0.85, weights=1e-12)
+
+    # Only the particles that are alive must be at the same time, and also the test particles
+    later = ParticleGroup(data=dict(data, t=np.full(n, 1e-9), species="positron"))
+    with pytest.raises(ValueError, match="same time"):
+        particle_force(P, later, 0.85, backend="cpu")
+    P.t = np.where(status == 1, 0, 1e-9)
+    np.testing.assert_array_equal(particle_force(P, P, 0.85, backend="cpu"), force)
     P.t = np.arange(n) * 1e-15
     with pytest.raises(ValueError, match="same time"):
+        particle_fields(P, points, 0.85)
+    with pytest.raises(ValueError, match="same time"):
+        particle_force(source, P, 0.85, **arrays)
+
+    P = ParticleGroup(data=dict(data, status=np.zeros(n), species="positron"))
+    with pytest.raises(ValueError, match="no particles"):
         particle_fields(P, points, 0.85)
 
 
